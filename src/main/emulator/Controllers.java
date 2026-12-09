@@ -146,6 +146,10 @@ public class Controllers {
 		return s;
 	}
 
+	public static void reloadEightWayConfiguration() {
+		EightWayController.resetConfiguration();
+	}
+
 	private static int map(int n, String s) {
 		int n2 = 0;
 		while (n2 < 19 && !s.equalsIgnoreCase(Controllers.binds[n][n2]))
@@ -199,6 +203,7 @@ public class Controllers {
 	}
 
 	private static void reset() {
+		EightWayController.resetConfiguration();
 		Controllers.loaded = false;
 		Controllers.controllers.clear();
 		Controllers.count = 0;

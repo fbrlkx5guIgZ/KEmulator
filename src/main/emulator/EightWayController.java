@@ -1,11 +1,8 @@
 package emulator;
 
 import javax.microedition.lcdui.Canvas;
-import java.io.File;
-import java.io.FileInputStream;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Properties;
 
 /** Adds opt-in eight-way interpretation while leaving unselected axes to KEmulator. */
 final class EightWayController {
@@ -18,7 +15,6 @@ final class EightWayController {
 	private static final double ANGLE_HYSTERESIS = 7.5;
 	private static final Map<Integer, ControllerState> CONTROLLERS = new HashMap<Integer, ControllerState>();
 	private static final Map<Integer, Integer> HELD_COUNTS = new HashMap<Integer, Integer>();
-	private static Properties properties;
 
 	private EightWayController() {}
 
@@ -52,7 +48,6 @@ final class EightWayController {
 	private static ControllerState state(int index) {
 		ControllerState state = CONTROLLERS.get(index);
 		if (state != null) return state;
-		loadProperties();
 		state = new ControllerState();
 		state.left.configure(index, "LeftStick");
 		state.right.configure(index, "RightStick");
@@ -61,23 +56,21 @@ final class EightWayController {
 		return state;
 	}
 
-	private static void loadProperties() {
-		if (properties != null) return;
-		properties = new Properties();
-		File file = new File(Emulator.getUserPath(), "controller8way.properties");
-		try (FileInputStream input = new FileInputStream(file)) {
-			properties.load(input);
-		} catch (Exception e) {
-			System.err.println("[Controller8Way] Cannot read " + file + ": " + e);
-		}
-	}
-
 	private static int mode(int controller, String source) {
-		String value = properties.getProperty("Controller8Way." + controller + "." + source, "LEGACY");
+		String value = Settings.controllerEightWay.get(controller + "." + source);
 		if ("CUSTOM".equalsIgnoreCase(value)) return CUSTOM;
 		if ("DIRECTION".equalsIgnoreCase(value)) return DIRECTION;
 		if ("NUMPAD".equalsIgnoreCase(value)) return NUMPAD;
 		return LEGACY;
+	}
+
+	static synchronized void resetConfiguration() {
+		for (ControllerState state : CONTROLLERS.values()) {
+			change(state.left, -1);
+			change(state.right, -1);
+			change(state.dpad, -1);
+		}
+		CONTROLLERS.clear();
 	}
 
 	private static void updateStick(Source source) {
@@ -211,8 +204,8 @@ final class EightWayController {
 			String[] directions = {"CENTER", "RIGHT", "DOWN_RIGHT", "DOWN", "DOWN_LEFT",
 					"LEFT", "UP_LEFT", "UP", "UP_RIGHT"};
 			for (int i = 0; i < directions.length; i++) {
-				customKeys[i] = parseTarget(properties.getProperty(
-						"Controller8Way." + controller + "." + name + "." + directions[i], "NONE"));
+				customKeys[i] = parseTarget(Settings.controllerEightWay.get(
+						controller + "." + name + "." + directions[i]));
 			}
 		}
 	}

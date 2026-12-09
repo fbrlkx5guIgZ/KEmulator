@@ -77,6 +77,7 @@ public final class Settings {
 
 	// controller
 	public static Map<String, String> controllerBinds = new HashMap<String, String>();
+	public static Map<String, String> controllerEightWay = new HashMap<String, String>();
 
 	// 0: ignored
 	// 1: map horizontal, 2 - map vertical

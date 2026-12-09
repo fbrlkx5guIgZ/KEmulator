@@ -210,6 +210,10 @@ public final class Property implements IProperty, SelectionListener {
 
 	private Composite keyMapControllerComp;
 	private Composite keyMapTabComp;
+	private Group eightWayGroup;
+	private Combo eightWaySourceCombo;
+	private Combo eightWayModeCombo;
+	private Combo[] eightWayTargetCombos;
 
 	private Button vmsCheck;
 	private Button globalMidiCheck;
@@ -374,6 +378,8 @@ public final class Property implements IProperty, SelectionListener {
 			for (Object k : properties.keySet()) {
 				if (((String) k).startsWith("ControllerMap.")) {
 					Settings.controllerBinds.put(((String) k).substring("ControllerMap.".length()), properties.getProperty((String) k));
+				} else if (((String) k).startsWith("Controller8Way.")) {
+					Settings.controllerEightWay.put(((String) k).substring("Controller8Way.".length()), properties.getProperty((String) k));
 					// permissions
 				} else if (((String) k).startsWith("Security.")) {
 					Permission.permissions.put(((String) k).substring("Security.".length()), Permission.fromString(properties.getProperty((String) k)));
@@ -636,6 +642,9 @@ public final class Property implements IProperty, SelectionListener {
 			// controller mappings
 			for (Map.Entry<String, String> e : Settings.controllerBinds.entrySet()) {
 				properties.setProperty("ControllerMap." + e.getKey(), e.getValue());
+			}
+			for (Map.Entry<String, String> e : Settings.controllerEightWay.entrySet()) {
+				properties.setProperty("Controller8Way." + e.getKey(), e.getValue());
 			}
 
 			// api
@@ -1413,6 +1422,102 @@ public final class Property implements IProperty, SelectionListener {
 		this.keyCacheCheck.setLayoutData(layoutData28);
 		this.keyCacheCheck.setSelection(Settings.enableKeyCache);
 		this.cacheKeyboardBindings();
+		this.setupEightWayControls();
+	}
+
+	private void setupEightWayControls() {
+		eightWayGroup = new Group(keyMapTabComp, SWT.NONE);
+		eightWayGroup.setText(UILocale.get("OPTION_KEYMAP_EIGHT_WAY", "Eight-way controller mapping"));
+		eightWayGroup.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
+		GridLayout layout = new GridLayout(4, false);
+		eightWayGroup.setLayout(layout);
+
+		new CLabel(eightWayGroup, SWT.NONE).setText(UILocale.get("OPTION_KEYMAP_EIGHT_WAY_SOURCE", "Input source:"));
+		eightWaySourceCombo = new Combo(eightWayGroup, SWT.READ_ONLY);
+		eightWaySourceCombo.setItems(new String[]{"Left stick", "Right stick", "D-pad"});
+		eightWaySourceCombo.select(0);
+		new CLabel(eightWayGroup, SWT.NONE).setText(UILocale.get("OPTION_KEYMAP_EIGHT_WAY_MODE", "Mode:"));
+		eightWayModeCombo = new Combo(eightWayGroup, SWT.READ_ONLY);
+		eightWayModeCombo.setItems(new String[]{"Original", "Per direction", "Directional pad", "Numeric keypad"});
+
+		String[] labels = {"Center", "Up", "Up-right", "Right", "Down-right", "Down", "Down-left", "Left", "Up-left"};
+		eightWayTargetCombos = new Combo[labels.length];
+		for (int i = 0; i < labels.length; i++) {
+			new CLabel(eightWayGroup, SWT.NONE).setText(labels[i] + ":");
+			Combo target = new Combo(eightWayGroup, SWT.READ_ONLY);
+			target.setItems(new String[]{"None", "Up", "Down", "Left", "Right", "1", "2", "3", "4", "5", "6", "7", "8", "9"});
+			target.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
+			eightWayTargetCombos[i] = target;
+			final int targetIndex = i;
+			target.addSelectionListener(new SelectionAdapter() {
+				public void widgetSelected(SelectionEvent event) {
+					saveEightWayTarget(targetIndex);
+				}
+			});
+		}
+		eightWaySourceCombo.addSelectionListener(new SelectionAdapter() {
+			public void widgetSelected(SelectionEvent event) { refreshEightWayFields(); }
+		});
+		eightWayModeCombo.addSelectionListener(new SelectionAdapter() {
+			public void widgetSelected(SelectionEvent event) {
+				saveEightWayMode();
+				refreshEightWayTargetState();
+			}
+		});
+		refreshEightWayFields();
+	}
+
+	private String eightWayKey() {
+		int controller = controllerCombo.getSelectionIndex() - 1;
+		String[] sources = {"LeftStick", "RightStick", "DPad"};
+		return controller + "." + sources[Math.max(0, eightWaySourceCombo.getSelectionIndex())];
+	}
+
+	private void refreshEightWayFields() {
+		if (eightWayGroup == null || eightWayGroup.isDisposed()) return;
+		boolean enabled = controllerCombo.getSelectionIndex() > 0;
+		eightWayGroup.setEnabled(enabled);
+		eightWaySourceCombo.setEnabled(enabled);
+		eightWayModeCombo.setEnabled(enabled);
+		String key = eightWayKey();
+		String mode = Settings.controllerEightWay.get(key);
+		String[] modes = {"LEGACY", "CUSTOM", "DIRECTION", "NUMPAD"};
+		int modeIndex = 0;
+		for (int i = 0; i < modes.length; i++) if (modes[i].equals(mode)) modeIndex = i;
+		eightWayModeCombo.select(modeIndex);
+		String[] directions = {"CENTER", "UP", "UP_RIGHT", "RIGHT", "DOWN_RIGHT", "DOWN", "DOWN_LEFT", "LEFT", "UP_LEFT"};
+		for (int i = 0; i < directions.length; i++) {
+			selectEightWayTarget(eightWayTargetCombos[i], Settings.controllerEightWay.get(key + "." + directions[i]));
+		}
+		refreshEightWayTargetState();
+	}
+
+	private void refreshEightWayTargetState() {
+		boolean enabled = controllerCombo.getSelectionIndex() > 0 && eightWayModeCombo.getSelectionIndex() == 1;
+		for (Combo combo : eightWayTargetCombos) combo.setEnabled(enabled);
+	}
+
+	private void saveEightWayMode() {
+		if (controllerCombo.getSelectionIndex() <= 0) return;
+		String[] modes = {"LEGACY", "CUSTOM", "DIRECTION", "NUMPAD"};
+		Settings.controllerEightWay.put(eightWayKey(), modes[Math.max(0, eightWayModeCombo.getSelectionIndex())]);
+		Controllers.reloadEightWayConfiguration();
+	}
+
+	private void saveEightWayTarget(int index) {
+		if (controllerCombo.getSelectionIndex() <= 0) return;
+		String[] directions = {"CENTER", "UP", "UP_RIGHT", "RIGHT", "DOWN_RIGHT", "DOWN", "DOWN_LEFT", "LEFT", "UP_LEFT"};
+		String[] targets = {"NONE", "UP", "DOWN", "LEFT", "RIGHT", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
+		Settings.controllerEightWay.put(eightWayKey() + "." + directions[index],
+				targets[Math.max(0, eightWayTargetCombos[index].getSelectionIndex())]);
+		Controllers.reloadEightWayConfiguration();
+	}
+
+	private static void selectEightWayTarget(Combo combo, String value) {
+		String[] targets = {"NONE", "UP", "DOWN", "LEFT", "RIGHT", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
+		int selected = 0;
+		for (int i = 0; i < targets.length; i++) if (targets[i].equals(value)) selected = i;
+		combo.select(selected);
 	}
 
 	private void createControllerSelector() {
@@ -1624,6 +1729,7 @@ public final class Property implements IProperty, SelectionListener {
 			rightSoftKeyValue = Controllers.getBind(n, 18);
 		}
 		text.setText(rightSoftKeyValue);
+		refreshEightWayFields();
 	}
 
 	public boolean updateController() {
