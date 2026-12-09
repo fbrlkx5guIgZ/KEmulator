@@ -10,6 +10,8 @@
 - Every behavior change or feature addition must be verified with the narrowest relevant automated test, build, or focused runtime check.
 - Do not report a change as complete when its required verification has failed or was not run. State any verification limitation explicitly.
 - After verification succeeds, if the changed behavior has an executable GUI path, close any stale instance of this project's application, launch the newly verified build, and present the running GUI to the user for inspection.
+- GUI demonstration is complete only when the application window is open, foregrounded, and visibly available to the user. A background process or an unverified launch attempt does not satisfy this requirement.
+- If launching, foregrounding, or visibly presenting the GUI is blocked by sandboxing, operating-system permissions, or tool access, request the minimum necessary permission and retry the demonstration before reporting completion.
 - Limit instance management to processes that can be positively identified as belonging to this project. Do not terminate unrelated Java processes.
 
 ## Version control
