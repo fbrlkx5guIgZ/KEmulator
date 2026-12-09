@@ -1,6 +1,11 @@
 package emulator.ui.swt;
 
+import com.sun.jna.CallbackReference;
 import com.sun.jna.NativeLibrary;
+import com.sun.jna.Pointer;
+import com.sun.jna.platform.win32.User32;
+import com.sun.jna.platform.win32.WinDef.HWND;
+import com.sun.jna.platform.win32.WinUser.WindowProc;
 import emulator.*;
 import emulator.custom.CustomMethod;
 import emulator.graphics2D.IFont;
@@ -186,6 +191,9 @@ public final class Property implements IProperty, SelectionListener {
 	private int fontMediumSize;
 	private int fontLargeSize;
 	Combo controllerCombo;
+	private volatile boolean controllerRefreshRunning;
+	private WindowProc deviceChangeProc;
+	private Pointer originalWindowProc;
 	private static String[] keyboardBindings;
 	private IImage largeFontPreview;
 	private IImage mediumFontPreview;
@@ -286,6 +294,7 @@ public final class Property implements IProperty, SelectionListener {
 
 		this.settingsShell.setLocation(parent.getLocation().x + (parent.getSize().x - this.settingsShell.getSize().x >> 1), parent.getLocation().y + (parent.getSize().y - this.settingsShell.getSize().y >> 1));
 		this.settingsShell.open();
+		installControllerDeviceListener();
 		while (!this.settingsShell.isDisposed()) {
 			if (!Property.display.readAndDispatch()) {
 				Property.display.sleep();
@@ -1556,8 +1565,7 @@ public final class Property implements IProperty, SelectionListener {
 		keymapRefreshBtn.setLayoutData(layoutData2);
 		keymapRefreshBtn.addSelectionListener(new SelectionAdapter() {
 			public void widgetSelected(SelectionEvent selectionEvent) {
-				Controllers.refresh(true);
-				populateControllerSelector();
+				refreshControllersAsync();
 			}
 		});
 //		Button keymapClearBtn;
@@ -1660,12 +1668,49 @@ public final class Property implements IProperty, SelectionListener {
 	}
 
 	private void populateControllerSelector() {
+		String selectedController = this.controllerCombo.getText();
 		this.controllerCombo.removeAll();
 		this.controllerCombo.add("Keyboard");
 		for (int controllerCount = Controllers.getControllersCount(), i = 0; i < controllerCount; ++i) {
 			this.controllerCombo.add(Controllers.getController(i).getName());
 		}
-		this.controllerCombo.setText("Keyboard");
+		int selectedIndex = this.controllerCombo.indexOf(selectedController);
+		this.controllerCombo.select(selectedIndex < 0 ? 0 : selectedIndex);
+	}
+
+	private void refreshControllersAsync() {
+		if (controllerRefreshRunning || settingsShell == null || settingsShell.isDisposed()) return;
+		controllerRefreshRunning = true;
+		new Thread(() -> {
+			try {
+				Controllers.refresh(true);
+			} finally {
+				display.asyncExec(() -> {
+					controllerRefreshRunning = false;
+					if (settingsShell != null && !settingsShell.isDisposed()) populateControllerSelector();
+				});
+			}
+		}, "Controller refresh").start();
+	}
+
+	private void installControllerDeviceListener() {
+		if (!Utils.win) return;
+		HWND hwnd = new HWND(Pointer.createConstant(ReflectUtil.getHandle(settingsShell)));
+		deviceChangeProc = (window, message, wParam, lParam) -> {
+			if (message == 0x0219 && (wParam.intValue() == 0x8000 || wParam.intValue() == 0x8004)) {
+				display.asyncExec(this::refreshControllersAsync);
+			}
+			return User32.INSTANCE.CallWindowProc(originalWindowProc, window, message, wParam, lParam);
+		};
+		originalWindowProc = User32.INSTANCE.SetWindowLongPtr(hwnd, -4,
+				CallbackReference.getFunctionPointer(deviceChangeProc));
+		settingsShell.addDisposeListener(event -> {
+			if (originalWindowProc != null) {
+				User32.INSTANCE.SetWindowLongPtr(hwnd, -4, originalWindowProc);
+				originalWindowProc = null;
+				deviceChangeProc = null;
+			}
+		});
 	}
 
 	private void cacheKeyboardBindings() {

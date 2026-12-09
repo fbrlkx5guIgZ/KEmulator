@@ -175,7 +175,7 @@ public class Controllers {
 		return Controllers.bind;
 	}
 
-	public static void refresh(boolean b) {
+	public static synchronized void refresh(boolean b) {
 		reset();
 		if (b) {
 			try {
@@ -193,9 +193,6 @@ public class Controllers {
 	}
 
 	private static ControllerEnvironment getDefaultEnvironment() throws Exception {
-		if (Utils.isJava9()) {
-			return ControllerEnvironment.getDefaultEnvironment();
-		}
 		Constructor<ControllerEnvironment> constructor = (Constructor<ControllerEnvironment>)
 				Class.forName("net.java.games.input.DefaultControllerEnvironment").getDeclaredConstructors()[0];
 		constructor.setAccessible(true);
@@ -216,7 +213,7 @@ public class Controllers {
 				if (thread.getClass().getName().equals("net.java.games.input.RawInputEventQueue$QueueThread")) {
 					thread.interrupt();
 					try {
-						thread.join();
+						thread.join(500L);
 					} catch (InterruptedException e) {
 						thread.interrupt();
 					}
@@ -225,7 +222,7 @@ public class Controllers {
 		} catch (Exception ignored) {}
 	}
 
-	public static void poll() {
+	public static synchronized void poll() {
 		if (!Controllers.loaded || Controllers.count == 0) {
 			return;
 		}
