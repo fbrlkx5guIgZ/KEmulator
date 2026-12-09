@@ -59,6 +59,7 @@ public final class EmulatorScreen implements
 	private CLabel rightSoftLabel;
 	private CLabel statusLabel;
 	private CLabel recordsLabel;
+	private ToolTip recordsToolTip;
 	private String recordsPath;
 	private Menu menu;
 	private Menu menuMidlet;
@@ -894,10 +895,22 @@ public final class EmulatorScreen implements
 		});
 		(this.statusLabel = new CLabel(this.shell, 16777216)).setText("");
 		(this.recordsLabel = new CLabel(this.shell, SWT.NONE)).setText("");
-		this.recordsLabel.setToolTipText(UILocale.get("OPTION_TAB_RECORDS", "Records"));
+		this.recordsToolTip = new ToolTip(this.shell, SWT.BALLOON | SWT.ICON_INFORMATION);
+		this.recordsToolTip.setAutoHide(true);
 		this.recordsLabel.addMouseListener(new MouseAdapter() {
-			public void mouseDown(MouseEvent event) {
+			public void mouseDoubleClick(MouseEvent event) {
 				((Property) Emulator.getEmulator().getProperty()).openRecords(shell);
+			}
+		});
+		this.recordsLabel.addMouseTrackListener(new MouseTrackAdapter() {
+			public void mouseEnter(MouseEvent event) {
+				Point location = recordsLabel.toDisplay(0, recordsLabel.getSize().y);
+				recordsToolTip.setLocation(location);
+				recordsToolTip.setVisible(true);
+			}
+
+			public void mouseExit(MouseEvent event) {
+				recordsToolTip.setVisible(false);
 			}
 		});
 		(this.rightSoftLabel = new CLabel(this.shell, 131072)).setText("\t");
@@ -970,7 +983,8 @@ public final class EmulatorScreen implements
 	public void refreshRecordsStatus() {
 		if (recordsLabel == null || recordsLabel.isDisposed()) return;
 		recordsPath = Emulator.getEmulator().getProperty().getRmsFolderPath();
-		recordsLabel.setToolTipText(recordsPath);
+		recordsToolTip.setText(UILocale.get("OPTION_TAB_RECORDS", "Records"));
+		recordsToolTip.setMessage("Double-click to manage records\n" + recordsPath);
 		updateRecordsLabel();
 	}
 

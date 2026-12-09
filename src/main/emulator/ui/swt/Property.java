@@ -272,7 +272,8 @@ public final class Property implements IProperty, SelectionListener {
 		this.createSettingsShell(parent);
 		if (showRecords) tabFolder.setSelection(rmsTab);
 		this.settingsShell.pack();
-		this.settingsShell.setSize(420, this.settingsShell.getSize().y);
+		int availableWidth = parent.getMonitor().getClientArea().width - 40;
+		this.settingsShell.setSize(Math.min(800, availableWidth), this.settingsShell.getSize().y);
 		systemScrollComp.setMinHeight(systemComp.computeSize(-1, -1).y);
 		
 		systemScrollComp.setExpandVertical(true);
