@@ -59,6 +59,7 @@ public final class EmulatorScreen implements
 	private CLabel rightSoftLabel;
 	private CLabel statusLabel;
 	private CLabel recordsLabel;
+	private String recordsPath;
 	private Menu menu;
 	private Menu menuMidlet;
 	private Menu menuTool;
@@ -832,20 +833,17 @@ public final class EmulatorScreen implements
 		var9.append((int) (this.realZoom * 100.0F));
 		var9.append("%");
 		var9.append(var8);
-		if (pauseState != 1) {
-			var9.append(this.pauseStateStrings[this.pauseState]);
-			var9.append(var8);
-		}
 		if (this.pauseState == 1 && Settings.fpsCounter) {
 			var9.append(Profiler.FPS);
 			var9.append(" FPS");
 			var9.append(var8);
 		}
-		if (AppSettings.speedModifier > 0) {
+		if (AppSettings.speedModifier != 1) {
 			var9.append("x");
+			var9.append(AppSettings.speedModifier);
 		}
-		var9.append(AppSettings.speedModifier);
 		this.statusLabel.setText(var9.toString());
+		updateRecordsLabel();
 	}
 
 
@@ -902,7 +900,6 @@ public final class EmulatorScreen implements
 				((Property) Emulator.getEmulator().getProperty()).openRecords(shell);
 			}
 		});
-		refreshRecordsStatus();
 		(this.rightSoftLabel = new CLabel(this.shell, 131072)).setText("\t");
 		this.rightSoftLabel.addMouseListener(new MouseAdapter() {
 			public void mouseDown(MouseEvent e) {
@@ -912,6 +909,7 @@ public final class EmulatorScreen implements
 				new Thread(() -> Emulator.getCurrentDisplay().getCurrent().handleSoftKeyAction(KeyMapping.soft2(), true)).start();
 			}
 		});
+		refreshRecordsStatus();
 		initMenu();
 		setFullscreen(fullscreen);
 		this.shell.setImage(new Image(Display.getCurrent(), this.getClass().getResourceAsStream("/res/icon")));
@@ -964,15 +962,38 @@ public final class EmulatorScreen implements
 		layoutData3.exclude = fullscreen;
 		this.leftSoftLabel.setLayoutData(layoutData3);
 		this.statusLabel.setLayoutData(layoutData);
-		this.recordsLabel.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, false, false));
+		this.recordsLabel.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
 		this.rightSoftLabel.setLayoutData(layoutData2);
 		shell.setMenuBar(fullscreen ? null : menu);
 	}
 
 	public void refreshRecordsStatus() {
 		if (recordsLabel == null || recordsLabel.isDisposed()) return;
-		String path = Emulator.getEmulator().getProperty().getRmsFolderPath();
-		recordsLabel.setText(UILocale.get("OPTION_TAB_RECORDS", "Records") + ": " + path);
+		recordsPath = Emulator.getEmulator().getProperty().getRmsFolderPath();
+		recordsLabel.setToolTipText(recordsPath);
+		updateRecordsLabel();
+	}
+
+	private void updateRecordsLabel() {
+		if (recordsLabel == null || recordsLabel.isDisposed() || recordsPath == null) return;
+		String prefix = UILocale.get("OPTION_TAB_RECORDS", "Records") + ": ";
+		int available = shell.getClientArea().width - leftSoftLabel.computeSize(SWT.DEFAULT, SWT.DEFAULT).x
+				- statusLabel.computeSize(SWT.DEFAULT, SWT.DEFAULT).x
+				- rightSoftLabel.computeSize(SWT.DEFAULT, SWT.DEFAULT).x - 20;
+		String path = recordsPath;
+		GC gc = new GC(recordsLabel);
+		try {
+			if (gc.textExtent(prefix + path).x > available) {
+				String ellipsis = "…";
+				while (path.length() > 1 && gc.textExtent(prefix + ellipsis + path).x > available) {
+					path = path.substring(1);
+				}
+				path = ellipsis + path;
+			}
+		} finally {
+			gc.dispose();
+		}
+		recordsLabel.setText(prefix + path);
 		recordsLabel.getParent().layout();
 	}
 
