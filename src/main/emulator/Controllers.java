@@ -275,10 +275,12 @@ public class Controllers {
 					}
 				}
 			}
+			EightWayController.flush();
 		}
 	}
 
 	private static void filter(int n, float f, int axis) {
+		if (EightWayController.handleAxis(n, f, axis)) return;
 		int mode = 0;
 		switch (axis) {
 			case AXIS_POV:

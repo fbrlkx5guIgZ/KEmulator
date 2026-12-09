@@ -190,6 +190,7 @@ public class RecordStore {
 		if (name.length() > 32 || name.length() < 1) throw new IllegalArgumentException("Record store name is invalid");
 		logln("openRecordStore " + name);
 		String rootPath = homeRootPath + encodeBase64(name) + File.separatorChar;
+		LegacyRms.importStore(name, rootPath, rmsRootDir);
 		RecordStore rs = findRecordStore(rootPath);
 		if (rs != null) {
 			rs.openCount++;
