@@ -588,6 +588,13 @@ public final class EmulatorScreen implements
 
 			case Manual: {
 				if (mode == ResizeMethod.Manual) {
+					if (Settings.canvasScale <= 0f) {
+						Rectangle monitor = shell.getMonitor().getClientArea();
+						Settings.canvasScale = calculateInitialCanvasScale(
+								rotatedWidth, rotatedHeight,
+								monitor.width - decorW - cbw2,
+								monitor.height - statusH - windowDecorationHeight - cbw2);
+					}
 					finalZoom = Settings.canvasScale;
 				}
 				// windows' WM can resize our window because it wants to. First flag is tracking, did user ever touched the window. If no (=true), then size is ignored
@@ -665,6 +672,14 @@ public final class EmulatorScreen implements
 		}
 		canvas.redraw();
 		updateStatus();
+	}
+
+	static float calculateInitialCanvasScale(int canvasWidth, int canvasHeight,
+			int availableWidth, int availableHeight) {
+		float scale = Math.min(availableWidth / (float) canvasWidth,
+				availableHeight / (float) canvasHeight);
+		scale = (float) (Math.floor(scale * 2f) / 2f);
+		return Math.max(0.5f, Math.min(10f, scale));
 	}
 
 	private void zoomIn() {

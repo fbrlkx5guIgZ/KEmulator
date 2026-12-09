@@ -464,8 +464,9 @@ public final class Property implements IProperty, SelectionListener {
 			Settings.textAntiAliasing = Boolean.parseBoolean(properties.getProperty("TextAntiAliasing", "true"));
 
 			// display
-			Settings.canvasScale = Integer.parseInt(properties.getProperty("CanvasScale", String.valueOf(1)))/100f;
-			if (Settings.canvasScale < 1f || Settings.canvasScale % 0.5f != 0) {
+			String canvasScale = properties.getProperty("CanvasScale");
+			Settings.canvasScale = canvasScale == null ? 0f : Integer.parseInt(canvasScale) / 100f;
+			if (canvasScale != null && (Settings.canvasScale < 1f || Settings.canvasScale % 0.5f != 0)) {
 				Settings.canvasScale = 1f;
 			}
 			Settings.resizeMode = ResizeMethod.fromInt(Integer.parseInt(properties.getProperty("ResizeMode", "2")));
