@@ -1490,9 +1490,24 @@ public final class Property implements IProperty, SelectionListener {
 	}
 
 	private String eightWayKey() {
+		return eightWayKey(Math.max(0, eightWaySourceCombo.getSelectionIndex()));
+	}
+
+	private String eightWayKey(int source) {
+		String[] sources = {"LeftStick", "RightStick", "DPad"};
+		return controllerCombo.getText() + "." + sources[source];
+	}
+
+	private String eightWaySetting(int source, String suffix) {
+		String value = Settings.controllerEightWay.get(eightWayKey(source) + suffix);
+		if (value != null) return value;
 		int controller = controllerCombo.getSelectionIndex() - 1;
 		String[] sources = {"LeftStick", "RightStick", "DPad"};
-		return controller + "." + sources[Math.max(0, eightWaySourceCombo.getSelectionIndex())];
+		return Settings.controllerEightWay.get(controller + "." + sources[source] + suffix);
+	}
+
+	private String eightWaySetting(String suffix) {
+		return eightWaySetting(Math.max(0, eightWaySourceCombo.getSelectionIndex()), suffix);
 	}
 
 	private void refreshEightWayFields() {
@@ -1501,22 +1516,33 @@ public final class Property implements IProperty, SelectionListener {
 		eightWayGroup.setEnabled(enabled);
 		eightWaySourceCombo.setEnabled(enabled);
 		eightWayModeCombo.setEnabled(enabled);
-		String key = eightWayKey();
-		String mode = Settings.controllerEightWay.get(key);
+		String mode = eightWaySetting("");
 		String[] modes = {"LEGACY", "CUSTOM", "DIRECTION", "NUMPAD"};
 		int modeIndex = 0;
 		for (int i = 0; i < modes.length; i++) if (modes[i].equals(mode)) modeIndex = i;
 		eightWayModeCombo.select(modeIndex);
 		String[] directions = {"CENTER", "UP", "UP_RIGHT", "RIGHT", "DOWN_RIGHT", "DOWN", "DOWN_LEFT", "LEFT", "UP_LEFT"};
 		for (int i = 0; i < directions.length; i++) {
-			selectEightWayTarget(eightWayTargetCombos[i], Settings.controllerEightWay.get(key + "." + directions[i]));
+			selectEightWayTarget(eightWayTargetCombos[i], eightWaySetting("." + directions[i]));
 		}
 		refreshEightWayTargetState();
 	}
 
 	private void refreshEightWayTargetState() {
-		boolean enabled = controllerCombo.getSelectionIndex() > 0 && eightWayModeCombo.getSelectionIndex() == 1;
+		boolean controllerSelected = controllerCombo.getSelectionIndex() > 0;
+		boolean enabled = controllerSelected && eightWayModeCombo.getSelectionIndex() == 1;
 		for (Combo combo : eightWayTargetCombos) combo.setEnabled(enabled);
+		boolean directionsManaged = false;
+		if (controllerSelected) {
+			for (int source = 0; source < 3; source++) {
+				String mode = eightWaySetting(source, "");
+				if (mode != null && !"LEGACY".equals(mode)) directionsManaged = true;
+			}
+		}
+		upBinding.setEnabled(!directionsManaged);
+		downBinding.setEnabled(!directionsManaged);
+		leftBinding.setEnabled(!directionsManaged);
+		rightBinding.setEnabled(!directionsManaged);
 	}
 
 	private void saveEightWayMode() {
@@ -1565,7 +1591,7 @@ public final class Property implements IProperty, SelectionListener {
 		keymapRefreshBtn.setLayoutData(layoutData2);
 		keymapRefreshBtn.addSelectionListener(new SelectionAdapter() {
 			public void widgetSelected(SelectionEvent selectionEvent) {
-				refreshControllersAsync();
+				refreshControllersAsync(false);
 			}
 		});
 //		Button keymapClearBtn;
@@ -1664,22 +1690,24 @@ public final class Property implements IProperty, SelectionListener {
 				refreshKeyBindingFields();
 			}
 		});
-		this.populateControllerSelector();
+		this.populateControllerSelector(null);
 	}
 
-	private void populateControllerSelector() {
+	private void populateControllerSelector(String preferredController) {
 		String selectedController = this.controllerCombo.getText();
 		this.controllerCombo.removeAll();
 		this.controllerCombo.add("Keyboard");
 		for (int controllerCount = Controllers.getControllersCount(), i = 0; i < controllerCount; ++i) {
 			this.controllerCombo.add(Controllers.getController(i).getName());
 		}
-		int selectedIndex = this.controllerCombo.indexOf(selectedController);
+		int selectedIndex = preferredController == null ? -1 : this.controllerCombo.indexOf(preferredController);
+		if (selectedIndex < 0) selectedIndex = this.controllerCombo.indexOf(selectedController);
 		this.controllerCombo.select(selectedIndex < 0 ? 0 : selectedIndex);
 	}
 
-	private void refreshControllersAsync() {
+	private void refreshControllersAsync(boolean selectNewController) {
 		if (controllerRefreshRunning || settingsShell == null || settingsShell.isDisposed()) return;
+		String[] previousControllers = controllerCombo.getItems();
 		controllerRefreshRunning = true;
 		new Thread(() -> {
 			try {
@@ -1687,7 +1715,18 @@ public final class Property implements IProperty, SelectionListener {
 			} finally {
 				display.asyncExec(() -> {
 					controllerRefreshRunning = false;
-					if (settingsShell != null && !settingsShell.isDisposed()) populateControllerSelector();
+					if (settingsShell != null && !settingsShell.isDisposed()) {
+						String preferred = null;
+						if (selectNewController) {
+							for (int i = 0; i < Controllers.getControllersCount(); i++) {
+								String name = Controllers.getController(i).getName();
+								boolean existed = false;
+								for (String previous : previousControllers) if (name.equals(previous)) existed = true;
+								if (!existed) { preferred = name; break; }
+							}
+						}
+						populateControllerSelector(preferred);
+					}
 				});
 			}
 		}, "Controller refresh").start();
@@ -1697,8 +1736,8 @@ public final class Property implements IProperty, SelectionListener {
 		if (!Utils.win) return;
 		HWND hwnd = new HWND(Pointer.createConstant(ReflectUtil.getHandle(settingsShell)));
 		deviceChangeProc = (window, message, wParam, lParam) -> {
-			if (message == 0x0219 && (wParam.intValue() == 0x8000 || wParam.intValue() == 0x8004)) {
-				display.asyncExec(this::refreshControllersAsync);
+			if (message == 0x0219) {
+				display.asyncExec(() -> refreshControllersAsync(true));
 			}
 			return User32.INSTANCE.CallWindowProc(originalWindowProc, window, message, wParam, lParam);
 		};
@@ -1875,7 +1914,7 @@ public final class Property implements IProperty, SelectionListener {
 					Controllers.bind(selectionIndex, 18, controllerInput);
 					text = getRightSoftKeyField(this.aClass38_1497);
 				}
-				text.setText(string);
+				refreshKeyBindingFields();
 			}
 		});
 		return true;

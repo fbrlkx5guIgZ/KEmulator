@@ -57,11 +57,16 @@ final class EightWayController {
 	}
 
 	private static int mode(int controller, String source) {
-		String value = Settings.controllerEightWay.get(controller + "." + source);
+		String value = setting(controller, source);
 		if ("CUSTOM".equalsIgnoreCase(value)) return CUSTOM;
 		if ("DIRECTION".equalsIgnoreCase(value)) return DIRECTION;
 		if ("NUMPAD".equalsIgnoreCase(value)) return NUMPAD;
 		return LEGACY;
+	}
+
+	private static String setting(int controller, String key) {
+		String value = Settings.controllerEightWay.get(Controllers.getController(controller).getName() + "." + key);
+		return value != null ? value : Settings.controllerEightWay.get(controller + "." + key);
 	}
 
 	static synchronized void resetConfiguration() {
@@ -204,8 +209,7 @@ final class EightWayController {
 			String[] directions = {"CENTER", "RIGHT", "DOWN_RIGHT", "DOWN", "DOWN_LEFT",
 					"LEFT", "UP_LEFT", "UP", "UP_RIGHT"};
 			for (int i = 0; i < directions.length; i++) {
-				customKeys[i] = parseTarget(Settings.controllerEightWay.get(
-						controller + "." + name + "." + directions[i]));
+				customKeys[i] = parseTarget(setting(controller, name + "." + directions[i]));
 			}
 		}
 	}

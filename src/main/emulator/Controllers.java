@@ -124,9 +124,18 @@ public class Controllers {
 	}
 
 	public static void bind(int controllerId, int n2, String s) {
+		String controllerName = ((Controller) controllers.get(controllerId)).getName();
+		if (s != null && !s.isEmpty()) {
+			for (int i = 0; i < Controllers.binds[controllerId].length; i++) {
+				if (i != n2 && s.equalsIgnoreCase(Controllers.binds[controllerId][i])) {
+					Controllers.binds[controllerId][i] = "";
+					Settings.controllerBinds.put(controllerName + "." + i, "");
+				}
+			}
+		}
 		Controllers.binds[controllerId][n2] = s;
 		try {
-			Settings.controllerBinds.put(((Controller) controllers.get(controllerId)).getName() + "." + n2, s);
+			Settings.controllerBinds.put(controllerName + "." + n2, s);
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
