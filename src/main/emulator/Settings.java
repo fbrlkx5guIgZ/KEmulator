@@ -28,7 +28,7 @@ public final class Settings {
 
 	// ota
 	public static String updateBranch = "stable";
-	public static int autoUpdate = 0; // 0 - not asked, 1 - manual, 2 - automatic
+	public static int autoUpdate = 1; // 0 - not asked, 1 - manual, 2 - automatic
 
 	// ui
 	public static String[] recentJars = new String[5];

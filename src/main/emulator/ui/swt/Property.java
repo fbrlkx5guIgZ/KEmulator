@@ -427,7 +427,7 @@ public final class Property implements IProperty, SelectionListener {
 			Settings.traceHttp = Boolean.parseBoolean(properties.getProperty("TraceHttp", "false"));
 			Settings.enableTrace = Boolean.parseBoolean(properties.getProperty("ShowMethodTrack", "false"));
 			Settings.updateBranch = properties.getProperty("UpdateBranch", Emulator.debugBuild ? "dev" : "stable");
-			Settings.autoUpdate = Integer.parseInt(properties.getProperty("AutoUpdate", "0"));
+			Settings.autoUpdate = Integer.parseInt(properties.getProperty("AutoUpdate", "1"));
 			Settings.altLessSpeedShortcuts = Boolean.parseBoolean(properties.getProperty("AltLessSpeedShortcuts", "false"));
 			Settings.showAppSettingsOnStart = Boolean.parseBoolean(properties.getProperty("ShowAppSettingsOnStart", "true"));
 			Settings.globalSettings = Boolean.parseBoolean(properties.getProperty("GlobalSettings", "false"));
