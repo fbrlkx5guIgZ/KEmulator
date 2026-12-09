@@ -60,6 +60,40 @@ final class LegacyRms {
 		}
 	}
 
+	static String[] listStores(String root) {
+		Set<String> stores = new LinkedHashSet<String>();
+		try {
+			File base = new File(root).getCanonicalFile();
+			listStoresIn(base, stores);
+			listStoresIn(new File(base, "legacy"), stores);
+		} catch (IOException ignored) {
+		}
+		return stores.toArray(new String[stores.size()]);
+	}
+
+	private static void listStoresIn(File base, Set<String> stores) {
+		if (!base.isDirectory()) return;
+		addStoreDirectories(base, stores);
+		File[] children = base.listFiles();
+		if (children == null) return;
+		for (File device : children) {
+			if (device.isDirectory() && device.getName().matches(".+_[0-9]+x[0-9]+")) {
+				addStoreDirectories(device, stores);
+			}
+		}
+	}
+
+	private static void addStoreDirectories(File parent, Set<String> stores) {
+		File[] directories = parent.listFiles();
+		if (directories == null) return;
+		for (File directory : directories) {
+			String name = directory.getName();
+			if (!directory.isDirectory() || !name.startsWith(".") || name.length() == 1) continue;
+			name = name.substring(1);
+			if (new File(directory, name + ".idx").isFile()) stores.add(name);
+		}
+	}
+
 	private static void find(File base, String name, Set<File> found) throws IOException {
 		if (!base.isDirectory()) return;
 		File direct = new File(new File(base, "." + name), name + ".idx");

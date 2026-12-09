@@ -58,6 +58,7 @@ public final class EmulatorScreen implements
 	private CLabel leftSoftLabel;
 	private CLabel rightSoftLabel;
 	private CLabel statusLabel;
+	private CLabel recordsLabel;
 	private Menu menu;
 	private Menu menuMidlet;
 	private Menu menuTool;
@@ -850,7 +851,7 @@ public final class EmulatorScreen implements
 
 	private void initShell() {
 		final GridLayout layout;
-		(layout = new GridLayout()).numColumns = 3;
+		(layout = new GridLayout()).numColumns = 4;
 		layout.horizontalSpacing = 5;
 		layout.marginWidth = 0;
 		layout.marginHeight = 0;
@@ -894,6 +895,14 @@ public final class EmulatorScreen implements
 			}
 		});
 		(this.statusLabel = new CLabel(this.shell, 16777216)).setText("");
+		(this.recordsLabel = new CLabel(this.shell, SWT.NONE)).setText("");
+		this.recordsLabel.setToolTipText(UILocale.get("OPTION_TAB_RECORDS", "Records"));
+		this.recordsLabel.addMouseListener(new MouseAdapter() {
+			public void mouseDown(MouseEvent event) {
+				((Property) Emulator.getEmulator().getProperty()).openRecords(shell);
+			}
+		});
+		refreshRecordsStatus();
 		(this.rightSoftLabel = new CLabel(this.shell, 131072)).setText("\t");
 		this.rightSoftLabel.addMouseListener(new MouseAdapter() {
 			public void mouseDown(MouseEvent e) {
@@ -955,8 +964,16 @@ public final class EmulatorScreen implements
 		layoutData3.exclude = fullscreen;
 		this.leftSoftLabel.setLayoutData(layoutData3);
 		this.statusLabel.setLayoutData(layoutData);
+		this.recordsLabel.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, false, false));
 		this.rightSoftLabel.setLayoutData(layoutData2);
 		shell.setMenuBar(fullscreen ? null : menu);
+	}
+
+	public void refreshRecordsStatus() {
+		if (recordsLabel == null || recordsLabel.isDisposed()) return;
+		String path = Emulator.getEmulator().getProperty().getRmsFolderPath();
+		recordsLabel.setText(UILocale.get("OPTION_TAB_RECORDS", "Records") + ": " + path);
+		recordsLabel.getParent().layout();
 	}
 
 	private void changeFullscreen() {

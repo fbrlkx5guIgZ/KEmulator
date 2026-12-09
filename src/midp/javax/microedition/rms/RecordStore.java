@@ -278,6 +278,26 @@ public class RecordStore {
 		return list;
 	}
 
+	public static String[] listLegacyRecordStores(String root) {
+		return LegacyRms.listStores(root);
+	}
+
+	public static String[] listRecordStores(String root, String vendorName, String suiteName) {
+		try {
+			File file = new File(root, encodeBase64(vendorName + "_" + suiteName));
+			String[] list = file.list();
+			ArrayList<String> stores = new ArrayList<String>();
+			if (list != null) {
+				for (String name : list) {
+					if (new File(new File(file, name), "idx").isFile()) stores.add(decodeBase64(name));
+				}
+			}
+			return stores.toArray(new String[stores.size()]);
+		} catch (Exception ignored) {
+			return new String[0];
+		}
+	}
+
 	public void deleteRecord(int recordId) throws RecordStoreNotOpenException, InvalidRecordIDException, RecordStoreException {
 		if (closed) throw new RecordStoreNotOpenException();
 		if (!homeSuite && !writable) throw new SecurityException("Only read operations allowed");

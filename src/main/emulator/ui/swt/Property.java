@@ -137,6 +137,7 @@ public final class Property implements IProperty, SelectionListener {
 	private Shell settingsShell;
 	private Text rmsFolderText;
 	private CTabFolder tabFolder;
+	private CTabItem rmsTab;
 	private Text leftSoftKeyBinding;
 	private Text rightSoftKeyBinding;
 	private Text leftBinding;
@@ -259,8 +260,17 @@ public final class Property implements IProperty, SelectionListener {
 	 * @wbp.parser.entryPoint
 	 */
 	public void open(final Shell parent) {
+		open(parent, false);
+	}
+
+	public void openRecords(final Shell parent) {
+		open(parent, true);
+	}
+
+	private void open(final Shell parent, boolean showRecords) {
 		display = parent.getDisplay();
 		this.createSettingsShell(parent);
+		if (showRecords) tabFolder.setSelection(rmsTab);
 		this.settingsShell.pack();
 		this.settingsShell.setSize(420, this.settingsShell.getSize().y);
 		systemScrollComp.setMinHeight(systemComp.computeSize(-1, -1).y);
@@ -783,6 +793,7 @@ public final class Property implements IProperty, SelectionListener {
 		this.defaultFont = this.defaultFontCombo.getText().trim();
 		this.monospaceFont = this.monoFontCombo.getText().trim();
 		this.rmsFolder = this.rmsFolderText.getText().trim();
+		((EmulatorScreen) Emulator.getEmulator().getScreen()).refreshRecordsStatus();
 		this.fontSmallSize = this.smallFontSpinner.getSelection();
 		this.fontMediumSize = this.mediumFontSpinner.getSelection();
 		this.fontLargeSize = this.largeFontSpinner.getSelection();
@@ -1026,7 +1037,7 @@ public final class Property implements IProperty, SelectionListener {
 		disableApiTab.setText(UILocale.get("OPTION_TAB_DISABLE_API", "Disable APIs"));
 		disableApiTab.setControl(this.disableApiComp);
 
-		final CTabItem rmsTab = new CTabItem(this.tabFolder, SWT.NONE);
+		rmsTab = new CTabItem(this.tabFolder, SWT.NONE);
 		rmsTab.setText(UILocale.get("OPTION_TAB_RECORDS", "Records"));
 		rmsTab.setControl(this.recordsComp);
 
@@ -2727,6 +2738,7 @@ public final class Property implements IProperty, SelectionListener {
 		this.rmsFolderText.setEnabled(true);
 		this.rmsFolderText.setLayoutData(layoutData4);
 		this.rmsFolderText.setText(this.rmsFolder);
+		this.rmsFolderText.addModifyListener(event -> refreshRmsTree());
 		Button browseRmsButton;
 		browseRmsButton = new Button(this.recordsComp, SWT.FLAT | SWT.PUSH);
 		browseRmsButton.setText("...");
@@ -2741,7 +2753,6 @@ public final class Property implements IProperty, SelectionListener {
 				final String open;
 				if ((open = directoryDialog.open()) != null) {
 					rmsFolderText.setText(open);
-					refreshRmsTree();
 				}
 				((EmulatorScreen) Emulator.getEmulator().getScreen()).resumeStep();
 			}
@@ -2774,7 +2785,8 @@ public final class Property implements IProperty, SelectionListener {
 					final String string = resolveRmsDirectory() + ".";
 					for (int i = 0; i < legacyRecordsTable.getItemCount(); ++i) {
 						final File file;
-						if (legacyRecordsTable.getItem(i).getChecked()) {
+						if (legacyRecordsTable.getItem(i).getChecked()
+								&& legacyRecordsTable.getItem(i).getData() == null) {
 							try {
 								RecordStore.deleteRecordStore(legacyRecordsTable.getItem(i).getText().trim());
 							} catch (Exception ignored) {}
@@ -2788,7 +2800,6 @@ public final class Property implements IProperty, SelectionListener {
 		} else {
 			rmsTree = new Tree(recordsComp, SWT.MULTI | SWT.H_SCROLL | SWT.V_SCROLL | SWT.BORDER);
 			rmsTree.setLayoutData(layoutData3);
-			String rootPath = getRmsFolderPath();
 			rmsTree.addTreeListener(new TreeListener() {
 				public void treeCollapsed(TreeEvent treeEvent) {
 				}
@@ -2806,7 +2817,7 @@ public final class Property implements IProperty, SelectionListener {
 							return;
 						}
 						d = d.substring(1);
-						String[] list = new File(rootPath + d).list();
+						String[] list = new File(resolveRmsDirectory() + d).list();
 						if (list != null) {
 							for (String s : list) {
 								String l = decodeBase64(s);
@@ -2823,7 +2834,7 @@ public final class Property implements IProperty, SelectionListener {
 				}
 			});
 
-			String[] list = new File(rootPath).list();
+			String[] list = new File(resolveRmsDirectory()).list();
 			if (list != null) {
 				for (String s : list) {
 					String l = decodeBase64(s);
@@ -2848,10 +2859,10 @@ public final class Property implements IProperty, SelectionListener {
 
 					for (TreeItem item: items) {
 						String d = (String) item.getData();
-						if (d == null || d.startsWith("m")) continue;
+						if (d == null || !d.startsWith("r")) continue;
 						item.dispose();
 						try {
-							File file = new File(rootPath + d.substring(1));
+							File file = new File(resolveRmsDirectory() + d.substring(1));
 							for (File value : file.listFiles()) {
 								value.delete();
 							}
@@ -2878,10 +2889,6 @@ public final class Property implements IProperty, SelectionListener {
 
 	private String resolveRmsDirectory() {
 		String s = resolveUserRelativePath(this.rmsFolderText.getText().trim());
-		final File file;
-		if (!(file = new File(s)).exists() || !file.isDirectory()) {
-			file.mkdirs();
-		}
 		return s + "/";
 	}
 
@@ -2896,9 +2903,10 @@ public final class Property implements IProperty, SelectionListener {
 	}
 
 	private void refreshRmsTree() {
+		if (rmsFolderText == null || rmsFolderText.isDisposed()) return;
+		String rootPath = resolveRmsDirectory();
 		if (rmsTree != null) {
 			rmsTree.removeAll();
-			String rootPath = resolveRmsDirectory();
 			String[] list = new File(rootPath).list();
 			if (list != null) {
 				for (String s : list) {
@@ -2911,14 +2919,35 @@ public final class Property implements IProperty, SelectionListener {
 					new TreeItem(t, SWT.NONE);
 				}
 			}
+			String[] legacy = RecordStore.listLegacyRecordStores(rootPath);
+			if (legacy.length > 0) {
+				TreeItem legacyRoot = new TreeItem(rmsTree, SWT.NONE);
+				legacyRoot.setText(UILocale.get("OPTION_RECORDS_LEGACY", "Legacy records"));
+				legacyRoot.setData("legacy");
+				for (String name : legacy) {
+					TreeItem item = new TreeItem(legacyRoot, SWT.NONE);
+					item.setText(name);
+					item.setData("legacy");
+				}
+				legacyRoot.setExpanded(true);
+			}
 			return;
 		}
 		legacyRecordsTable.removeAll();
-		String[] rms = RecordStore.listRecordStores();
-		if (rms == null) return;
-		for (String s : rms) {
+		String[] rms = RecordStore.listRecordStores(rootPath,
+				Emulator.getEmulator().getAppProperty("MIDlet-Vendor"),
+				Emulator.getEmulator().getAppProperty("MIDlet-Name"));
+		Set<String> current = new LinkedHashSet<String>();
+		if (rms != null) Collections.addAll(current, rms);
+		for (String s : current) {
 			TableItem ti = new TableItem(this.legacyRecordsTable, SWT.NONE);
 			ti.setText(0, s);
+			ti.setChecked(false);
+		}
+		for (String s : RecordStore.listLegacyRecordStores(rootPath)) {
+			TableItem ti = new TableItem(this.legacyRecordsTable, SWT.NONE);
+			ti.setText(0, current.contains(s) ? s + " [旧/已导入]" : s + " [旧]");
+			ti.setData("legacy");
 			ti.setChecked(false);
 		}
 	}
