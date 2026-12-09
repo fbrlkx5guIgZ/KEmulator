@@ -192,6 +192,7 @@ public final class Property implements IProperty, SelectionListener {
 	private int fontLargeSize;
 	Combo controllerCombo;
 	private volatile boolean controllerRefreshRunning;
+	private boolean controllerRefreshPending;
 	private WindowProc deviceChangeProc;
 	private Pointer originalWindowProc;
 	private static String[] keyboardBindings;
@@ -1532,17 +1533,10 @@ public final class Property implements IProperty, SelectionListener {
 		boolean controllerSelected = controllerCombo.getSelectionIndex() > 0;
 		boolean enabled = controllerSelected && eightWayModeCombo.getSelectionIndex() == 1;
 		for (Combo combo : eightWayTargetCombos) combo.setEnabled(enabled);
-		boolean directionsManaged = false;
-		if (controllerSelected) {
-			for (int source = 0; source < 3; source++) {
-				String mode = eightWaySetting(source, "");
-				if (mode != null && !"LEGACY".equals(mode)) directionsManaged = true;
-			}
-		}
-		upBinding.setEnabled(!directionsManaged);
-		downBinding.setEnabled(!directionsManaged);
-		leftBinding.setEnabled(!directionsManaged);
-		rightBinding.setEnabled(!directionsManaged);
+		upBinding.setEnabled(true);
+		downBinding.setEnabled(true);
+		leftBinding.setEnabled(true);
+		rightBinding.setEnabled(true);
 	}
 
 	private void saveEightWayMode() {
@@ -1706,7 +1700,11 @@ public final class Property implements IProperty, SelectionListener {
 	}
 
 	private void refreshControllersAsync(boolean selectNewController) {
-		if (controllerRefreshRunning || settingsShell == null || settingsShell.isDisposed()) return;
+		if (settingsShell == null || settingsShell.isDisposed()) return;
+		if (controllerRefreshRunning) {
+			controllerRefreshPending |= selectNewController;
+			return;
+		}
 		String[] previousControllers = controllerCombo.getItems();
 		controllerRefreshRunning = true;
 		new Thread(() -> {
@@ -1724,8 +1722,15 @@ public final class Property implements IProperty, SelectionListener {
 								for (String previous : previousControllers) if (name.equals(previous)) existed = true;
 								if (!existed) { preferred = name; break; }
 							}
+							if (preferred == null && Controllers.getControllersCount() > 0) {
+								preferred = Controllers.getController(0).getName();
+							}
 						}
 						populateControllerSelector(preferred);
+						if (controllerRefreshPending) {
+							controllerRefreshPending = false;
+							refreshControllersAsync(true);
+						}
 					}
 				});
 			}
