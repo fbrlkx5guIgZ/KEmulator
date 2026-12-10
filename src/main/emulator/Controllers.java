@@ -150,9 +150,28 @@ public class Controllers {
 				&& !s.equalsIgnoreCase("RIGHT")
 				&& !s.equalsIgnoreCase("UP")
 				&& !s.equalsIgnoreCase("DOWN")) {
-			s = "B_" + s;
+			return buttonDisplayName(s);
 		}
 		return s;
+	}
+
+	static String buttonDisplayName(String buttonId) {
+		switch (buttonId) {
+			case "0": return "A";
+			case "1": return "B";
+			case "2": return "X";
+			case "3": return "Y";
+			case "4": return "LB";
+			case "5": return "RB";
+			case "6": return "LT";
+			case "7": return "RT";
+			case "8": return "Back";
+			case "9": return "Start";
+			case "10": return "LS";
+			case "11": return "RS";
+			case "12": return "Home";
+			default: return "Btn_" + buttonId;
+		}
 	}
 
 	public static void reloadEightWayConfiguration() {
