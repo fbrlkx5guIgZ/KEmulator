@@ -1446,6 +1446,7 @@ public final class Property implements IProperty, SelectionListener {
 		this.keyCacheCheck.setSelection(Settings.enableKeyCache);
 		this.cacheKeyboardBindings();
 		this.setupEightWayControls();
+		this.refreshKeyBindingFields();
 	}
 
 	private void setupEightWayControls() {
@@ -1684,7 +1685,9 @@ public final class Property implements IProperty, SelectionListener {
 				refreshKeyBindingFields();
 			}
 		});
-		this.populateControllerSelector(null);
+		String initialController = Controllers.getControllersCount() > 0
+				? Controllers.getController(0).getName() : null;
+		this.populateControllerSelector(initialController);
 	}
 
 	private void populateControllerSelector(String preferredController) {
@@ -1697,6 +1700,7 @@ public final class Property implements IProperty, SelectionListener {
 		int selectedIndex = preferredController == null ? -1 : this.controllerCombo.indexOf(preferredController);
 		if (selectedIndex < 0) selectedIndex = this.controllerCombo.indexOf(selectedController);
 		this.controllerCombo.select(selectedIndex < 0 ? 0 : selectedIndex);
+		refreshKeyBindingFields();
 	}
 
 	private void refreshControllersAsync(boolean selectNewController) {
@@ -1838,91 +1842,21 @@ public final class Property implements IProperty, SelectionListener {
 		if (this.controllerCombo == null || this.controllerCombo.isDisposed()) {
 			return false;
 		}
-		Property aClass38_14971 = this;
-		display.asyncExec(new Runnable() {
-			private final Property aClass38_1497 = aClass38_14971;
+		int selectionIndex = this.controllerCombo.getSelectionIndex();
+		if (selectionIndex <= 0) return false;
 
-			public final void run() {
-				int selectionIndex;
-				if ((selectionIndex = getControllerCombo(this.aClass38_1497).getSelectionIndex()) == 0) {
-					return;
-				}
-				final String controllerInput;
-				String string;
-				if (!(string = (controllerInput = Controllers.method749())).equalsIgnoreCase("LEFT")
-						&& !string.equalsIgnoreCase("RIGHT")
-						&& !string.equalsIgnoreCase("UP")
-						&& !string.equalsIgnoreCase("DOWN")
-						&& !string.startsWith("Axis")) {
-					string = "B_" + string;
-				}
-				--selectionIndex;
-				Text text;
-				if (getDigit0KeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 0, controllerInput);
-					text = getDigit0KeyField(this.aClass38_1497);
-				} else if (getDigit1KeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 1, controllerInput);
-					text = getDigit1KeyField(this.aClass38_1497);
-				} else if (getDigit2KeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 2, controllerInput);
-					text = getDigit2KeyField(this.aClass38_1497);
-				} else if (getDigit3KeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 3, controllerInput);
-					text = getDigit3KeyField(this.aClass38_1497);
-				} else if (getDigit4KeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 4, controllerInput);
-					text = getDigit4KeyField(this.aClass38_1497);
-				} else if (getDigit5KeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 5, controllerInput);
-					text = getDigit5KeyField(this.aClass38_1497);
-				} else if (getDigit6KeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 6, controllerInput);
-					text = getDigit6KeyField(this.aClass38_1497);
-				} else if (getDigit7KeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 7, controllerInput);
-					text = getDigit7KeyField(this.aClass38_1497);
-				} else if (getDigit8KeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 8, controllerInput);
-					text = getDigit8KeyField(this.aClass38_1497);
-				} else if (getDigit9KeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 9, controllerInput);
-					text = getDigit9KeyField(this.aClass38_1497);
-				} else if (getStarKeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 10, controllerInput);
-					text = getStarKeyField(this.aClass38_1497);
-				} else if (getPoundKeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 11, controllerInput);
-					text = getPoundKeyField(this.aClass38_1497);
-				} else if (getLeftDirectionKeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 14, controllerInput);
-					text = getLeftDirectionKeyField(this.aClass38_1497);
-				} else if (getRightDirectionKeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 15, controllerInput);
-					text = getRightDirectionKeyField(this.aClass38_1497);
-				} else if (getUpDirectionKeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 12, controllerInput);
-					text = getUpDirectionKeyField(this.aClass38_1497);
-				} else if (getDownDirectionKeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 13, controllerInput);
-					text = getDownDirectionKeyField(this.aClass38_1497);
-				} else if (getCenterKeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 16, controllerInput);
-					text = getCenterKeyField(this.aClass38_1497);
-				} else if (getLeftSoftKeyField(this.aClass38_1497).isFocusControl()) {
-					Controllers.bind(selectionIndex, 17, controllerInput);
-					text = getLeftSoftKeyField(this.aClass38_1497);
-				} else {
-					if (!getRightSoftKeyField(this.aClass38_1497).isFocusControl()) {
-						return;
-					}
-					Controllers.bind(selectionIndex, 18, controllerInput);
-					text = getRightSoftKeyField(this.aClass38_1497);
-				}
+		Text[] fields = {num0Binding, num1Binding, num2Binding, num3Binding, num4Binding,
+			num5Binding, num6Binding, num7Binding, num8Binding, num9Binding, starBinding,
+			poundBinding, upBinding, downBinding, leftBinding, rightBinding, fireBinding,
+			leftSoftKeyBinding, rightSoftKeyBinding};
+		for (int i = 0; i < fields.length; i++) {
+			if (fields[i].isFocusControl()) {
+				Controllers.bind(selectionIndex - 1, i, Controllers.method749());
 				refreshKeyBindingFields();
+				return true;
 			}
-		});
-		return true;
+		}
+		return false;
 	}
 
 	private void setupSystemComp() {

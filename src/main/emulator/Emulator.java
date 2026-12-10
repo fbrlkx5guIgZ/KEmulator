@@ -1036,7 +1036,8 @@ public class Emulator implements Runnable {
 		}
 
 		// linux fixes
-		cmd.add("-Djava.library.path=" + getAbsolutePath());
+		cmd.add("-Djava.library.path=" + getAbsolutePath() + File.pathSeparator
+				+ getAbsolutePath() + File.separator + "home");
 		if ("false".equals(System.getProperty("sun.java3d.d3d"))) {
 			cmd.add("-Dsun.java3d.d3d=false");
 		}
