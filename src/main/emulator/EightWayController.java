@@ -137,6 +137,10 @@ final class EightWayController {
 	}
 
 	private static void press(int key) {
+		holdKey(key);
+	}
+
+	static synchronized void holdKey(int key) {
 		Integer count = HELD_COUNTS.get(key);
 		int next = count == null ? 1 : count + 1;
 		HELD_COUNTS.put(key, next);
@@ -144,6 +148,10 @@ final class EightWayController {
 	}
 
 	private static void release(int key) {
+		releaseKey(key);
+	}
+
+	static synchronized void releaseKey(int key) {
 		Integer count = HELD_COUNTS.get(key);
 		if (count == null) return;
 		if (count <= 1) {

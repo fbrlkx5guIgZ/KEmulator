@@ -497,14 +497,9 @@ public class Controllers {
 	}
 	
 	private static void dispatchKeyEvent(int key, boolean state) {
-		EventQueue queue = Emulator.getEventQueue();
-		if (queue == null || key == 10000) return;
-		
-		if (state) {
-			queue.keyPress(key);
-		} else {
-			queue.keyRelease(key);
-		}
+		if (key == 10000) return;
+		if (state) EightWayController.holdKey(key);
+		else EightWayController.releaseKey(key);
 	}
 
 	private static float povX(float n) {
