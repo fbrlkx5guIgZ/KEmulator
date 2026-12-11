@@ -185,13 +185,23 @@ public class Controllers {
 		if (n2 == 19) {
 			return 10000;
 		}
-		return method747(KeyMapping.deviceKeycodes[n2]);
+		return controllerKeyCode(n2);
 	}
 
-	private static int method747(String s) {
-		if (s == null || s.isEmpty() || (s = KeyMapping.replaceKey(Integer.parseInt(s))) == null)
-			return 10000;
-		return Integer.parseInt(s);
+	private static int controllerKeyCode(int target) {
+		if (target >= 0 && target <= 9) return '0' + target;
+		switch (target) {
+			case 10: return '*';
+			case 11: return '#';
+			case 12: return KeyMapping.getArrowKeyFromDevice(Canvas.UP);
+			case 13: return KeyMapping.getArrowKeyFromDevice(Canvas.DOWN);
+			case 14: return KeyMapping.getArrowKeyFromDevice(Canvas.LEFT);
+			case 15: return KeyMapping.getArrowKeyFromDevice(Canvas.RIGHT);
+			case 16: return KeyMapping.getArrowKeyFromDevice(Canvas.FIRE);
+			case 17: return KeyMapping.soft1();
+			case 18: return KeyMapping.soft2();
+			default: return 10000;
+		}
 	}
 
 	private static boolean bindChange(String aString1292) {
