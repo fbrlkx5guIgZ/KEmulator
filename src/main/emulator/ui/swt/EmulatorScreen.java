@@ -894,7 +894,7 @@ public final class EmulatorScreen implements
 			}
 		});
 		(this.statusLabel = new CLabel(this.shell, 16777216)).setText("");
-		(this.recordsLabel = new CLabel(this.shell, SWT.NONE)).setText("");
+		(this.recordsLabel = new CLabel(this.shell, SWT.RIGHT)).setText("");
 		this.recordsToolTip = new ToolTip(this.shell, SWT.BALLOON | SWT.ICON_INFORMATION);
 		this.recordsToolTip.setAutoHide(true);
 		this.recordsLabel.addMouseListener(new MouseAdapter() {
@@ -904,7 +904,7 @@ public final class EmulatorScreen implements
 		});
 		this.recordsLabel.addMouseTrackListener(new MouseTrackAdapter() {
 			public void mouseEnter(MouseEvent event) {
-				Point location = recordsLabel.toDisplay(0, recordsLabel.getSize().y);
+				Point location = recordsLabel.toDisplay(recordsLabel.getSize().x / 2, 0);
 				recordsToolTip.setLocation(location);
 				recordsToolTip.setVisible(true);
 			}
@@ -957,7 +957,7 @@ public final class EmulatorScreen implements
 	private void setFullscreen(boolean fullscreen) {
 		final GridData layoutData;
 		(layoutData = new GridData()).horizontalAlignment = 4;
-		layoutData.grabExcessHorizontalSpace = true;
+		layoutData.grabExcessHorizontalSpace = false;
 		layoutData.grabExcessVerticalSpace = false;
 		layoutData.verticalAlignment = 2;
 		layoutData.exclude = fullscreen;
@@ -975,7 +975,7 @@ public final class EmulatorScreen implements
 		layoutData3.exclude = fullscreen;
 		this.leftSoftLabel.setLayoutData(layoutData3);
 		this.statusLabel.setLayoutData(layoutData);
-		this.recordsLabel.setLayoutData(new GridData(SWT.END, SWT.CENTER, false, false));
+		this.recordsLabel.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
 		this.rightSoftLabel.setLayoutData(layoutData2);
 		shell.setMenuBar(fullscreen ? null : menu);
 	}
