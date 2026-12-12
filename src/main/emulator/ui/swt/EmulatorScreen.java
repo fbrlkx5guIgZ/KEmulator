@@ -905,7 +905,7 @@ public final class EmulatorScreen implements
 		this.recordsLabel.addMouseTrackListener(new MouseTrackAdapter() {
 			public void mouseEnter(MouseEvent event) {
 				Point location = recordsLabel.toDisplay(recordsLabel.getSize().x / 2,
-						recordsLabel.getSize().y);
+						0);
 				recordsToolTip.setLocation(location);
 				recordsToolTip.setVisible(true);
 			}
@@ -914,7 +914,7 @@ public final class EmulatorScreen implements
 				recordsToolTip.setVisible(false);
 			}
 		});
-		(this.rightSoftLabel = new CLabel(this.shell, 131072)).setText("\t");
+		(this.rightSoftLabel = new CLabel(this.shell, 131072)).setText("");
 		this.rightSoftLabel.addMouseListener(new MouseAdapter() {
 			public void mouseDown(MouseEvent e) {
 				if (pauseState == 0 || Emulator.getCurrentDisplay().getCurrent() == null) {
