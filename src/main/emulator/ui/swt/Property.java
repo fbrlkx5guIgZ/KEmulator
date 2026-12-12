@@ -36,8 +36,11 @@ import java.lang.reflect.Field;
 import java.net.Authenticator;
 import java.net.PasswordAuthentication;
 import java.nio.file.Files;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.List;
 import java.util.*;
 
@@ -2883,24 +2886,41 @@ public final class Property implements IProperty, SelectionListener {
 
 					for (TreeItem item: items) {
 						String d = (String) item.getData();
-						if (d == null || !d.startsWith("r")) continue;
-						item.dispose();
 						try {
-							File file = new File(resolveRmsDirectory() + d.substring(1));
-							for (File value : file.listFiles()) {
-								value.delete();
-							}
-							file.delete();
+							deleteSelectedRmsPath(resolveRmsDirectory(), d);
 						} catch (Exception e) {
 							e.printStackTrace();
 						}
 					}
+					refreshRmsTree();
 				}
 
 				public void widgetDefaultSelected(SelectionEvent selectionEvent) {
 				}
 			});
 		}
+	}
+
+	static void deleteSelectedRmsPath(String rootPath, String itemData) throws IOException {
+		if (itemData == null || itemData.length() < 2
+				|| (itemData.charAt(0) != 'm' && itemData.charAt(0) != 'r')) return;
+		final Path root = Paths.get(rootPath).toAbsolutePath().normalize();
+		final Path target = root.resolve(itemData.substring(1)).normalize();
+		if (target.equals(root) || !target.startsWith(root) || !Files.exists(target)) return;
+		Files.walkFileTree(target, new SimpleFileVisitor<Path>() {
+			@Override
+			public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+				Files.delete(file);
+				return FileVisitResult.CONTINUE;
+			}
+
+			@Override
+			public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
+				if (exc != null) throw exc;
+				Files.delete(dir);
+				return FileVisitResult.CONTINUE;
+			}
+		});
 	}
 
 	private String decodeBase64(String name) {
