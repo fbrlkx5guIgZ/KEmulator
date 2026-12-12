@@ -894,7 +894,8 @@ public final class EmulatorScreen implements
 			}
 		});
 		(this.statusLabel = new CLabel(this.shell, 16777216)).setText("");
-		(this.recordsLabel = new CLabel(this.shell, SWT.RIGHT)).setText("");
+		(this.recordsLabel = new CLabel(this.shell, SWT.NONE)).setText("");
+		this.recordsLabel.setAlignment(SWT.RIGHT);
 		this.recordsToolTip = new ToolTip(this.shell, SWT.BALLOON | SWT.ICON_INFORMATION);
 		this.recordsToolTip.setAutoHide(true);
 		this.recordsLabel.addMouseListener(new MouseAdapter() {
@@ -904,7 +905,8 @@ public final class EmulatorScreen implements
 		});
 		this.recordsLabel.addMouseTrackListener(new MouseTrackAdapter() {
 			public void mouseEnter(MouseEvent event) {
-				Point location = recordsLabel.toDisplay(recordsLabel.getSize().x / 2, 0);
+				Point location = recordsLabel.toDisplay(recordsLabel.getSize().x / 2,
+						recordsLabel.getSize().y);
 				recordsToolTip.setLocation(location);
 				recordsToolTip.setVisible(true);
 			}
