@@ -1,6 +1,7 @@
 package javax.microedition.rms;
 
 import emulator.Emulator;
+import emulator.Settings;
 import emulator.ui.IEmulatorFrontend;
 
 import java.io.*;
@@ -10,6 +11,7 @@ import java.util.Vector;
 
 public class RecordStore {
 	private static Vector openRecordStores = new Vector();
+	private static int activeRmsWrites;
 	static String rmsRootDir = Emulator.getEmulator().getProperty().getRmsFolderPath();
 	static String homeRootPath;
 
@@ -302,7 +304,8 @@ public class RecordStore {
 		if (closed) throw new RecordStoreNotOpenException();
 		if (!homeSuite && !writable) throw new SecurityException("Only read operations allowed");
 		logln("deleteRecord " + name + " " + recordId + (!homeSuite ? " (guest)" : ""));
-		synchronized (sync) {
+		beginRmsWrite();
+		try { synchronized (sync) {
 			int i = records.indexOf(new Integer(recordId));
 			if (i != -1) {
 				records.removeElementAt(i);
@@ -320,7 +323,7 @@ public class RecordStore {
 				return;
 			}
 			throw new InvalidRecordIDException();
-		}
+		} } finally { endRmsWrite(); }
 	}
 
 	public int getRecord(int recordId, byte[] b, int offset) throws RecordStoreNotOpenException, InvalidRecordIDException, RecordStoreException {
@@ -389,7 +392,8 @@ public class RecordStore {
 		if (closed) throw new RecordStoreNotOpenException();
 		if (!homeSuite && !writable) throw new SecurityException("Only read operations allowed");
 		logln("addRecord " + name + " " + count + (!homeSuite ? " (guest)" : ""));
-		synchronized (sync) {
+		beginRmsWrite();
+		try { synchronized (sync) {
 			records.addElement(new Integer(count));
 			modify();
 			try {
@@ -413,7 +417,7 @@ public class RecordStore {
 			}
 			recordAdded(count);
 			return count++;
-		}
+		} } finally { endRmsWrite(); }
 	}
 
 	public void setRecord(int recordId, byte[] data, int offset, int length) throws RecordStoreNotOpenException, RecordStoreException, RecordStoreFullException {
@@ -427,7 +431,8 @@ public class RecordStore {
 		if (!recordIdExists(recordId)) {
 			throw new InvalidRecordIDException("recordId=" + recordId);
 		}
-		synchronized (sync) {
+		beginRmsWrite();
+		try { synchronized (sync) {
 			modify();
 			try {
 				File file = new File(rootPath);
@@ -449,12 +454,14 @@ public class RecordStore {
 				throw new RecordStoreException("recordId=" + recordId, e);
 			}
 			recordChanged(recordId);
-		}
+		} } finally { endRmsWrite(); }
 	}
 
 	public void closeRecordStore() throws RecordStoreNotOpenException, RecordStoreException {
 		if (closed) throw new RecordStoreNotOpenException();
 		logln("closeRecordStore " + name + (!homeSuite ? " (guest)" : ""));
+		beginRmsWrite();
+		try {
 		if (--openCount < 1) {
 			closed = true;
 			openRecordStores.removeElement(this);
@@ -463,6 +470,7 @@ public class RecordStore {
 			}
 			if (homeSuite || writable) writeIndex();
 		}
+		} finally { endRmsWrite(); }
 	}
 
 	private void modify() {
@@ -471,6 +479,7 @@ public class RecordStore {
 	}
 
 	private void writeIndex() throws RecordStoreException {
+		beginRmsWrite();
 		try {
 			File file = new File(rootPath);
 			if (!file.exists()) {
@@ -495,7 +504,17 @@ public class RecordStore {
 			}
 		} catch (Exception e) {
 			throw new RecordStoreException(name);
+		} finally {
+			endRmsWrite();
 		}
+	}
+
+	private static synchronized void beginRmsWrite() {
+		if (activeRmsWrites++ == 0) Settings.rmsWriteStartedAt = System.currentTimeMillis();
+	}
+
+	private static synchronized void endRmsWrite() {
+		if (activeRmsWrites > 0 && --activeRmsWrites == 0) Settings.rmsWriteStartedAt = 0L;
 	}
 
 	public void addRecordListener(RecordListener listener) {

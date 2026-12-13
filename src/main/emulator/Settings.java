@@ -74,6 +74,7 @@ public final class Settings {
 	public static boolean playingRecordedKeys;
 	public static boolean recordKeys;
 	public static String recordedKeysFile;
+	public static volatile long rmsWriteStartedAt;
 
 	// controller
 	public static Map<String, String> controllerBinds = new HashMap<String, String>();

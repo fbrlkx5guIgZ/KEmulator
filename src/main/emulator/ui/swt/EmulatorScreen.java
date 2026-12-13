@@ -58,6 +58,8 @@ public final class EmulatorScreen implements
 	private CLabel leftSoftLabel;
 	private CLabel rightSoftLabel;
 	private CLabel statusLabel;
+	private volatile boolean rmsWriteNoticeVisible;
+	private long lastRmsWriteNoticeCheck;
 	private CLabel recordsLabel;
 	private ToolTip recordsToolTip;
 	private String recordsPath;
@@ -763,6 +765,7 @@ public final class EmulatorScreen implements
 	}
 
 	public void repaint() {
+		updateRmsWriteNotice();
 		if (Emulator.getCurrentDisplay().getCurrent() == null || this.pauseState == 0) {
 			return;
 		}
@@ -844,6 +847,7 @@ public final class EmulatorScreen implements
 			var9.append("x");
 			var9.append(AppSettings.speedModifier);
 		}
+		if (rmsWriteNoticeVisible) var9.append("  Saving records… keys paused");
 		this.statusLabel.setText(var9.toString());
 		updateRecordsLabel();
 	}
@@ -2235,6 +2239,7 @@ public final class EmulatorScreen implements
 	private long lastStatusUpdate;
 	public void run() {
 		paintPending = false;
+		updateRmsWriteNotice();
 		if (this.pauseState != 1) {
 			return;
 		}
@@ -2342,6 +2347,7 @@ public final class EmulatorScreen implements
 	}
 
 	public void keyPressed(final KeyEvent keyEvent) {
+		if (discardKeyInputDuringRmsWrite()) return;
 		if (keyEvent.keyCode == 16777261/*&& (keyEvent.stateMask & SWT.CONTROL) != 0*/) {
 			this.zoomOut();
 			return;
@@ -2379,6 +2385,7 @@ public final class EmulatorScreen implements
 
 
 	void handleKeyPress(int n) {
+		if (discardKeyInputDuringRmsWrite()) return;
 		if (this.pauseState == 0 || Settings.playingRecordedKeys || ((n < 0 || n >= 256) && !Settings.canvasKeyboard)) {
 			return;
 		}
@@ -2386,6 +2393,7 @@ public final class EmulatorScreen implements
 	}
 
 	void handleKeyPressMapped(String r) {
+		if (discardKeyInputDuringRmsWrite()) return;
 		if (r == null) return;
 		int n = Integer.parseInt(r);
 
@@ -2421,6 +2429,27 @@ public final class EmulatorScreen implements
 			return;
 		}
 		handleKeyReleaseMapped(mapKey(n));
+	}
+
+	private boolean discardKeyInputDuringRmsWrite() {
+		long startedAt = Settings.rmsWriteStartedAt;
+		return startedAt != 0L && System.currentTimeMillis() - startedAt >= 250L;
+	}
+
+	private void updateRmsWriteNotice() {
+		long now = System.currentTimeMillis();
+		if (now - lastRmsWriteNoticeCheck < 50L) return;
+		lastRmsWriteNoticeCheck = now;
+		boolean visible = Settings.rmsWriteStartedAt != 0L
+				&& now - Settings.rmsWriteStartedAt >= 150L;
+		if (visible == rmsWriteNoticeVisible || statusLabel == null || statusLabel.isDisposed()) return;
+		rmsWriteNoticeVisible = visible;
+		if (display == null || display.isDisposed()) return;
+		display.asyncExec(() -> {
+			if (statusLabel == null || statusLabel.isDisposed()) return;
+			if (visible) statusLabel.setText("Saving records… keys paused");
+			else updateStatus();
+		});
 	}
 
 	void handleKeyReleaseMapped(String r) {

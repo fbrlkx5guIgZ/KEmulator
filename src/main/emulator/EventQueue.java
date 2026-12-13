@@ -98,6 +98,7 @@ public final class EventQueue implements Runnable {
 
 	public void keyPress(int n) {
 		if (n == 10000) return;
+		if (isRmsWriteInputExpired()) return;
 		if (AppSettings.synchronizeKeyEvents) {
 			queueInput(new int[] {0, n, 0, -1});
 		} else input.queue(0, n, 0, -1);
@@ -112,9 +113,15 @@ public final class EventQueue implements Runnable {
 
 	public void keyRepeat(int n) {
 		if (n == 10000) return;
+		if (isRmsWriteInputExpired()) return;
 		if (AppSettings.synchronizeKeyEvents) {
 			queueInput(new int[] {2, n, 0, -1});
 		} else input.queue(2, n, 0, -1);
+	}
+
+	private static boolean isRmsWriteInputExpired() {
+		long startedAt = Settings.rmsWriteStartedAt;
+		return startedAt != 0L && System.currentTimeMillis() - startedAt >= 250L;
 	}
 
 	public void mouseDown(int x, int y, int pointer) {
