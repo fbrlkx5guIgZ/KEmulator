@@ -835,15 +835,19 @@ public final class EmulatorScreen implements
 		var9.append((int) (this.realZoom * 100.0F));
 		var9.append("%");
 		var9.append(var8);
+		if (pauseState != 1) {
+			var9.append(this.pauseStateStrings[this.pauseState]);
+			var9.append(var8);
+		}
 		if (this.pauseState == 1 && Settings.fpsCounter) {
 			var9.append(Profiler.FPS);
 			var9.append(" FPS");
 			var9.append(var8);
 		}
-		if (AppSettings.speedModifier != 1) {
+		if (AppSettings.speedModifier > 0) {
 			var9.append("x");
-			var9.append(AppSettings.speedModifier);
 		}
+		var9.append(AppSettings.speedModifier);
 		if (rmsWriteNoticeVisible) var9.append("  Saving records… keys paused");
 		this.statusLabel.setText(var9.toString());
 	}
@@ -895,7 +899,7 @@ public final class EmulatorScreen implements
 			}
 		});
 		(this.statusLabel = new CLabel(this.shell, 16777216)).setText("");
-		(this.rightSoftLabel = new CLabel(this.shell, 131072)).setText("");
+		(this.rightSoftLabel = new CLabel(this.shell, 131072)).setText("\t");
 		this.rightSoftLabel.addMouseListener(new MouseAdapter() {
 			public void mouseDown(MouseEvent e) {
 				if (pauseState == 0 || Emulator.getCurrentDisplay().getCurrent() == null) {
@@ -938,7 +942,7 @@ public final class EmulatorScreen implements
 	private void setFullscreen(boolean fullscreen) {
 		final GridData layoutData;
 		(layoutData = new GridData()).horizontalAlignment = 4;
-		layoutData.grabExcessHorizontalSpace = false;
+		layoutData.grabExcessHorizontalSpace = true;
 		layoutData.grabExcessVerticalSpace = false;
 		layoutData.verticalAlignment = 2;
 		layoutData.exclude = fullscreen;
