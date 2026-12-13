@@ -658,6 +658,17 @@ public class Emulator implements Runnable {
 				System.exit(0);
 				return;
 			}
+			if (Emulator.midletJarPath != null && !new File(Emulator.midletJarPath).isFile()) {
+				Emulator.emulatorimpl.getScreen().showMessage(
+						UILocale.get("LOAD_CLASSES_ERROR", "Get Classes Failed!! Plz check the input jar or classpath.")
+								+ "\n" + Emulator.midletJarPath);
+				Emulator.midletJarPath = null;
+				Emulator.emulatorimpl.getScreen().initScreen(AppSettings.screenWidth, AppSettings.screenHeight);
+				Emulator.emulatorimpl.getScreen().runEmpty();
+				emulatorimpl.dispose();
+				System.exit(0);
+				return;
+			}
 			Emulator.record = new KeyRecords();
 			getLibraries();
 			Runtime.getRuntime().addShutdownHook(new Thread(Emulator::shutdownHook));
