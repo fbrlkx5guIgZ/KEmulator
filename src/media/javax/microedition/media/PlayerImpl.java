@@ -26,6 +26,7 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 
 	private static int count;
 	private static boolean midiPlaying;
+	private static PlayerImpl activeMidiPlayer;
 
 	public static Set<Player> players = Collections.newSetFromMap(new WeakHashMap());
 	Object sequence;
@@ -61,6 +62,8 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 
 	private WavCache cacheRef;
 	private SourceDataLine midiOutput;
+	private long midiCrc;
+	private boolean midiSuppressed;
 
 	public PlayerImpl() {
 		loopCount = 1;
@@ -201,6 +204,7 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 
 	private void midi(final InputStream inputStream, boolean fail) throws IOException {
 		byte[] data = ResourceManager.getBytes(inputStream);
+		midiCrc = crcUtil(data);
 		if (Settings.enableMediaDump) this.data = data;
 
 		if (!Emulator.isMultiplatform() && Settings.maMidi) {
@@ -661,7 +665,7 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 		this.loopCount = loopCount;
 	}
 
-	public void start() throws IllegalStateException, MediaException {
+	public synchronized void start() throws IllegalStateException, MediaException {
 		if (state == CLOSED) {
 			throw new IllegalStateException();
 		}
@@ -675,6 +679,26 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 		if (state != STARTED) {
 			if (sequence != null) {
 				if (midi) {
+					PlayerImpl previous;
+					synchronized (PlayerImpl.class) {
+						previous = activeMidiPlayer;
+						if (previous == null || previous.midiCrc != midiCrc) activeMidiPlayer = this;
+					}
+					if (previous != null && previous != this && previous.midiCrc == midiCrc) {
+						midiSuppressed = true;
+						state = STARTED;
+						logMidi("suppressed", previous.midiSequencer);
+						notifyListeners(PlayerListener.STARTED, mediaTime, false);
+						return;
+					}
+					if (previous != null && previous != this) {
+						previous.logMidi("replaced", previous.midiSequencer);
+						try {
+							previous.stop();
+						} catch (Exception ignored) {}
+						EmulatorMIDI.silence();
+					}
+					midiSuppressed = false;
 					if (Settings.oneMidiAtTime && EmulatorMIDI.currentPlayer != null) {
 						if (midiPlaying && EmulatorMIDI.currentPlayer != this) {
 							try {
@@ -705,6 +729,7 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 					cacheRef.setPlayer(this);
 				}
 				stop = false;
+				state = STARTED;
 				(playerThread = new Thread(this, "PlayerImpl-" + (++count))).start();
 			} else {
 				try {
@@ -715,7 +740,6 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 				return;
 			}
 			setLevel(level);
-			state = STARTED;
 		}
 	}
 
@@ -724,6 +748,12 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 			throw new IllegalStateException();
 		}
 		if (sequence == null) return;
+		if (midiSuppressed) {
+			midiSuppressed = false;
+			state = PREFETCHED;
+			notifyListeners(PlayerListener.STOPPED, mediaTime, false);
+			return;
+		}
 		if (sequence instanceof emulator.javazoom.jl.player.Player) {
 			((emulator.javazoom.jl.player.Player) sequence).stop();
 			return;
@@ -771,6 +801,7 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 	}
 
 	public void run() {
+		boolean globalMidi = Settings.oneMidiAtTime;
 		try {
 			if (sequence == null) {
 				playerThread = null;
@@ -778,7 +809,6 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 				return;
 			}
 			players.add(this);
-			boolean globalMidi = Settings.oneMidiAtTime;
 			int loopCount = this.loopCount;
 			boolean complete = false;
 			boolean b = true;
@@ -792,6 +822,7 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 					} else {
 						initMidiSequencer();
 						sequencer = midiSequencer;
+						logMidi("start", sequencer);
 						sequencer.setSequence((Sequence) sequence);
 						if (midiSequencer == null || mediaTime >= getDuration()) {
 							sequencer.setMicrosecondPosition(mediaTime);
@@ -823,6 +854,7 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 					} else {
 						mediaTime = sequencer.getMicrosecondPosition();
 						sequencer.stop();
+						logMidi("stop", sequencer);
 					}
 				} else if (sequence instanceof Clip) {
 					Clip clip = (Clip) sequence;
@@ -895,8 +927,21 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 			System.err.println("Exception in player thread!");
 			e.printStackTrace();
 		} finally {
+			if (sequence instanceof Sequence && !globalMidi) {
+				if (midiSequencer != null) {
+					logMidi("close", midiSequencer);
+					midiSequencer.close();
+					midiSequencer = null;
+				}
+				midiOutput = null;
+			}
 			if (playerThread == Thread.currentThread())
 				playerThread = null;
+			if (sequence instanceof Sequence) {
+				synchronized (PlayerImpl.class) {
+					if (activeMidiPlayer == this) activeMidiPlayer = null;
+				}
+			}
 			if (!Settings.enableMediaDump) players.remove(this);
 		}
 	}
@@ -1005,20 +1050,17 @@ public class PlayerImpl implements Player, Runnable, LineListener, MetaEventList
 	private void initMidiSequencer() throws MidiUnavailableException {
 		if (midiSequencer != null) return;
 		midiSequencer = MidiSystem.getSequencer(false);
-		if (EmulatorMIDI.useExternalReceiver()) {
-			EmulatorMIDI.setupSequencer(midiSequencer);
-		} else {
-			SourceDataLine source = null;
-			try {
-				final AudioFormat audioFormat = new AudioFormat(44100.0F, 16, 2, true, false);
-				source = (SourceDataLine) AudioSystem.getLine(new DataLine.Info(SourceDataLine.class, audioFormat));
-				midiOutput = source;
-			} catch (Exception ignored) {}
-			midiSynthesizer = EmulatorMIDI.openSynthesizer(source);
-			midiSequencer.getTransmitter().setReceiver(midiSynthesizer.getReceiver());
-		}
+		EmulatorMIDI.setupSequencer(midiSequencer);
 		midiSequencer.open();
 		midiSequencer.addMetaEventListener(this);
+	}
+
+	private void logMidi(String action, Sequencer sequencer) {
+		try {
+			Emulator.getEmulator().getLogStream().println("[MIDI] " + action + " player="
+					+ System.identityHashCode(this) + " sequencer=" + System.identityHashCode(sequencer)
+					+ " crc=" + Long.toHexString(midiCrc));
+		} catch (Exception ignored) {}
 	}
 
 	public void meta(MetaMessage meta) {

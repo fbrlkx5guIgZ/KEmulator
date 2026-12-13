@@ -56,11 +56,11 @@ public class EmulatorMIDI {
 		deviceInfo = MidiSystem.getMidiDeviceInfo();
 	}
 
-	public static void initDevice() throws MidiUnavailableException {
+	public static synchronized void initDevice() throws MidiUnavailableException {
 		initDevice(false);
 	}
 
-	public static void initDevice(boolean noVms) throws MidiUnavailableException {
+	public static synchronized void initDevice(boolean noVms) throws MidiUnavailableException {
 		if (receiver == null && Settings.searchVms && !noVms) {
 			for (MidiDevice.Info info : deviceInfo) {
 				if (info.getName().toLowerCase().contains("virtualmidisynth")) {
@@ -182,6 +182,16 @@ public class EmulatorMIDI {
 		}
 	}
 
+	public static synchronized void silence() {
+		if (receiver == null) return;
+		try {
+			for (int channel = 0; channel < 16; channel++) {
+				receiver.send(new ShortMessage(ShortMessage.CONTROL_CHANGE, channel, 123, 0), -1L);
+				receiver.send(new ShortMessage(ShortMessage.CONTROL_CHANGE, channel, 120, 0), -1L);
+			}
+		} catch (InvalidMidiDataException ignored) {}
+	}
+
 	public static int longMidiEvent(byte[] data, int offset, int length) {
 		byte[] b = new byte[length];
 		System.arraycopy(data, offset, b, 0, length);
@@ -206,8 +216,7 @@ public class EmulatorMIDI {
 		return receiver;
 	}
 
-	public static void setupSequencer(Sequencer sequencer) throws MidiUnavailableException {
-		if (!Settings.searchVms) return;
+	public static synchronized void setupSequencer(Sequencer sequencer) throws MidiUnavailableException {
 		EmulatorMIDI.initDevice();
 		setReceiver(sequencer, receiver);
 	}
