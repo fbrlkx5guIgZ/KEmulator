@@ -19,6 +19,8 @@ public final class GameMigration {
 	private static final String DESCRIPTOR = "kemulator-game.properties";
 	private static final String PENDING = "migration-pending.properties";
 	private static volatile String startedJar;
+	private static volatile String redundantTemporaryJar;
+	private static volatile Path redundantTemporarySuite;
 
 	private GameMigration() {}
 
@@ -37,6 +39,11 @@ public final class GameMigration {
 			Path adjacent = Paths.get(jarPath).toAbsolutePath().normalize().getParent();
 			Path adjacentSuite = adjacent.resolve(suiteDirectory);
 			if (Files.isDirectory(adjacentSuite) && hasChildren(adjacentSuite)) {
+				Path temporarySuite = temporary.resolve(suiteDirectory);
+				if (Files.isDirectory(temporarySuite) && sameTree(adjacentSuite, temporarySuite)) {
+					redundantTemporaryJar = Paths.get(jarPath).toAbsolutePath().normalize().toString();
+					redundantTemporarySuite = temporarySuite.toAbsolutePath().normalize();
+				}
 				return adjacent.toString();
 			}
 			Path configuredRoot = Paths.get(legacyRoot);
@@ -255,9 +262,15 @@ public final class GameMigration {
 			Path activeSuite = activeRoot.resolve(suiteDirectory);
 			Path temporaryRoot = userDataPath.resolve("rms").resolve(hash(jar)).toAbsolutePath().normalize();
 			Path temporarySuite = temporaryRoot.resolve(suiteDirectory);
+			boolean verifiedAtStartup = jar.toString().equals(redundantTemporaryJar)
+					&& temporarySuite.equals(redundantTemporarySuite);
 			if (!Files.isDirectory(activeSuite) || !Files.isDirectory(temporarySuite)
-					|| !sameTree(activeSuite, temporarySuite)) return;
+					|| (!verifiedAtStartup && !sameTree(activeSuite, temporarySuite))) return;
 			deleteTree(temporarySuite);
+			if (verifiedAtStartup) {
+				redundantTemporaryJar = null;
+				redundantTemporarySuite = null;
+			}
 			deleteEmptyParents(temporarySuite.getParent(), userDataPath.resolve("rms").toAbsolutePath().normalize());
 			System.out.println("[RMS] Removed redundant temporary save " + temporarySuite);
 		} catch (Exception e) {
