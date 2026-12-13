@@ -18,6 +18,7 @@ import java.util.UUID;
 public final class GameMigration {
 	private static final String DESCRIPTOR = "kemulator-game.properties";
 	private static final String PENDING = "migration-pending.properties";
+	private static volatile String startedJar;
 
 	private GameMigration() {}
 
@@ -231,6 +232,37 @@ public final class GameMigration {
 
 	public static Map<String, String> snapshotConfig() {
 		return AppSettings.snapshotProperties();
+	}
+
+	public static void markGameStarted(String activeJar) {
+		if (activeJar != null) startedJar = Paths.get(activeJar).toAbsolutePath().normalize().toString();
+	}
+
+	public static void cleanupRedundantTemporaryRms(String activeJar, String activeRmsRoot,
+			String vendor, String suite) {
+		if (activeJar == null || !Paths.get(activeJar).toAbsolutePath().normalize().toString().equals(startedJar)) return;
+		cleanupRedundantTemporaryRms(activeJar, activeRmsRoot, vendor, suite, Paths.get(Emulator.getUserPath()));
+	}
+
+	static void cleanupRedundantTemporaryRms(String activeJar, String activeRmsRoot,
+			String vendor, String suite, Path userDataPath) {
+		try {
+			Path jar = Paths.get(activeJar).toAbsolutePath().normalize();
+			Path adjacentRoot = jar.getParent();
+			Path activeRoot = Paths.get(activeRmsRoot).toAbsolutePath().normalize();
+			if (!activeRoot.equals(adjacentRoot)) return;
+			String suiteDirectory = encode(vendor + "_" + suite);
+			Path activeSuite = activeRoot.resolve(suiteDirectory);
+			Path temporaryRoot = userDataPath.resolve("rms").resolve(hash(jar)).toAbsolutePath().normalize();
+			Path temporarySuite = temporaryRoot.resolve(suiteDirectory);
+			if (!Files.isDirectory(activeSuite) || !Files.isDirectory(temporarySuite)
+					|| !sameTree(activeSuite, temporarySuite)) return;
+			deleteTree(temporarySuite);
+			deleteEmptyParents(temporarySuite.getParent(), userDataPath.resolve("rms").toAbsolutePath().normalize());
+			System.out.println("[RMS] Removed redundant temporary save " + temporarySuite);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
 	}
 
 	public static void finishPendingCleanup(String activeJar) {

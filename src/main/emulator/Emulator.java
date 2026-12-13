@@ -137,6 +137,12 @@ public class Emulator implements Runnable {
 			generateJad();
 		}
 		AppSettings.save();
+		if (Emulator.midletJarPath != null) {
+			GameMigration.cleanupRedundantTemporaryRms(Emulator.midletJarPath,
+					Emulator.emulatorimpl.getProperty().getRmsFolderPath(),
+					Emulator.emulatorimpl.getAppProperty("MIDlet-Vendor"),
+					Emulator.emulatorimpl.getAppProperty("MIDlet-Name"));
+		}
 	}
 
 	public static void openFileExternally(final String fileName) {
@@ -1236,5 +1242,6 @@ public class Emulator implements Runnable {
 			swt.getProfiler().fillClassList();
 		}
 		Emulator.eventQueue.queue(EventQueue.EVENT_START);
+		GameMigration.markGameStarted(Emulator.midletJarPath);
 	}
 }
