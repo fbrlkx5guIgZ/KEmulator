@@ -465,7 +465,7 @@ public final class Property implements IProperty, SelectionListener {
 			Settings.updateBranch = properties.getProperty("UpdateBranch", Emulator.debugBuild ? "dev" : "stable");
 			Settings.autoUpdate = Integer.parseInt(properties.getProperty("AutoUpdate", "1"));
 			Settings.altLessSpeedShortcuts = Boolean.parseBoolean(properties.getProperty("AltLessSpeedShortcuts", "false"));
-			Settings.showAppSettingsOnStart = Boolean.parseBoolean(properties.getProperty("ShowAppSettingsOnStart", "true"));
+			Settings.showAppSettingsOnStart = Boolean.parseBoolean(properties.getProperty("ShowAppSettingsOnStart", "false"));
 			Settings.globalSettings = Boolean.parseBoolean(properties.getProperty("GlobalSettings", "false"));
 			Settings.storeCreatedImages = Boolean.parseBoolean(properties.getProperty("StoreCreatedImages", "false"));
 			Settings.countImagesInObjectsSize = Boolean.parseBoolean(properties.getProperty("CountImagesInObjectsSize", "false"));

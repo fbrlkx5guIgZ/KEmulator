@@ -40,7 +40,7 @@ public final class Settings {
 	public static String uiLanguage = "en";
 	public static int interpolation;
 	public static boolean altLessSpeedShortcuts;
-	public static boolean showAppSettingsOnStart = true;
+	public static boolean showAppSettingsOnStart = false;
 	public static boolean globalSettings = false;
 	public static boolean fpsCounter = true;
 	public static ResizeMethod resizeMode = ResizeMethod.Fit;
