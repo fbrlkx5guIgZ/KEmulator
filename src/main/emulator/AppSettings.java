@@ -803,21 +803,6 @@ public class AppSettings {
 		return found;
 	}
 
-	static boolean hasJarConfig(String jarPath) {
-		if (jarPath == null) return false;
-		String expectedHash = getJarHash(jarPath);
-		String expectedPath = ":" + jarPath + "]";
-		Path path = getMidletsPath();
-		if (!Files.isRegularFile(path)) return false;
-		try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-			String line;
-			while ((line = reader.readLine()) != null) {
-				if (line.startsWith("[" + expectedHash + ":") && line.endsWith(expectedPath)) return true;
-			}
-		} catch (IOException ignored) {}
-		return false;
-	}
-
 	private static String escape(String s) {
 		if (s == null) return "";
 		StringBuilder sb = new StringBuilder();

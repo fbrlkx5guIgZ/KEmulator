@@ -37,12 +37,9 @@ public final class GameMigration {
 			Path sourceSuite = configuredRoot.resolve(suiteDirectory);
 			Path targetSuite = temporary.resolve(suiteDirectory);
 			Path adjacent = Paths.get(jarPath).toAbsolutePath().normalize().getParent();
-			boolean hasLegacyConfig = AppSettings.hasJarConfig(jarPath);
-			if (hasLegacyConfig) {
-				Path adjacentSuite = adjacent.resolve(suiteDirectory);
-				if (Files.isDirectory(adjacentSuite) && hasChildren(adjacentSuite)) {
-					importLegacySuite(adjacentSuite, targetSuite, temporary.resolve("legacy-adjacent").resolve(suiteDirectory));
-				}
+			Path adjacentSuite = adjacent.resolve(suiteDirectory);
+			if (Files.isDirectory(adjacentSuite) && hasChildren(adjacentSuite)) {
+				importLegacySuite(adjacentSuite, targetSuite, temporary.resolve("legacy-adjacent").resolve(suiteDirectory));
 			}
 			if (Files.isDirectory(sourceSuite) && hasChildren(sourceSuite)) {
 				importLegacySuite(sourceSuite, targetSuite, temporary.resolve("legacy-configured").resolve(suiteDirectory));
