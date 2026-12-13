@@ -44,6 +44,11 @@ public final class GameMigration {
 					redundantTemporaryJar = Paths.get(jarPath).toAbsolutePath().normalize().toString();
 					redundantTemporarySuite = temporarySuite.toAbsolutePath().normalize();
 				}
+				try {
+					upgradeAdjacentProject(Paths.get(jarPath), vendor, suite, AppSettings.snapshotProperties());
+				} catch (IOException e) {
+					e.printStackTrace();
+				}
 				return adjacent.toString();
 			}
 			Path configuredRoot = Paths.get(legacyRoot);
@@ -61,6 +66,28 @@ public final class GameMigration {
 			e.printStackTrace();
 		}
 		return temporary.toString();
+	}
+
+	static void upgradeAdjacentProject(Path jar, String vendor, String suite,
+			Map<String, String> config) throws IOException {
+		jar = jar.toAbsolutePath().normalize();
+		Path directory = jar.getParent();
+		String jarHash = hash(jar);
+		Properties descriptor = loadDescriptor(directory);
+		descriptor.setProperty("formatVersion", "1");
+		if (!descriptor.containsKey("project.id")) descriptor.setProperty("project.id", UUID.randomUUID().toString());
+		descriptor.setProperty("project.name", suite == null ? "" : suite);
+		descriptor.setProperty("project.vendor", vendor == null ? "" : vendor);
+		descriptor.setProperty("project.rms", ".");
+		String prefix = "artifact." + jarHash + ".";
+		descriptor.setProperty(prefix + "file", directory.relativize(jar).toString());
+		descriptor.setProperty(prefix + "rms", ".");
+		for (Map.Entry<String, String> entry : config.entrySet()) {
+			if (!"RMSFolder".equals(entry.getKey())) {
+				descriptor.setProperty(prefix + "config." + entry.getKey(), entry.getValue());
+			}
+		}
+		writeDescriptor(directory, descriptor);
 	}
 
 	private static void copyLegacyRoot(Path source, Path target, Path conflictCopy) throws IOException {
@@ -129,7 +156,7 @@ public final class GameMigration {
 				if (key.startsWith(prefix)) descriptor.remove(key);
 			}
 			for (Map.Entry<String, String> entry : config.entrySet()) {
-				descriptor.setProperty(prefix + entry.getKey(), entry.getValue());
+				if (!"RMSFolder".equals(entry.getKey())) descriptor.setProperty(prefix + entry.getKey(), entry.getValue());
 			}
 			writeDescriptor(directory, descriptor);
 		} catch (Exception e) {
@@ -193,8 +220,8 @@ public final class GameMigration {
 
 		Path work = target.resolveSibling(target.getFileName() + ".migrating-" + UUID.randomUUID());
 		boolean newProject = !existing;
-		Path stagedJar = newProject ? work.resolve(targetJar.getFileName()) : work.resolve(targetJar.getFileName());
-		Path stagedRms = newProject ? work.resolve(rmsRelative) : work.resolve(rmsRelative);
+		Path stagedJar = work.resolve(targetJar.getFileName());
+		Path stagedRms = work.resolve(".rms");
 		try {
 			Files.createDirectories(work);
 			Files.copy(sourceJar, stagedJar, StandardCopyOption.COPY_ATTRIBUTES);
@@ -224,7 +251,9 @@ public final class GameMigration {
 			descriptor.setProperty(prefix + "file", target.relativize(targetJar).toString());
 			descriptor.setProperty(prefix + "rms", target.relativize(targetRms).toString());
 			for (Map.Entry<String, String> entry : config.entrySet()) {
-				descriptor.setProperty(prefix + "config." + entry.getKey(), entry.getValue());
+				if (!"RMSFolder".equals(entry.getKey())) {
+					descriptor.setProperty(prefix + "config." + entry.getKey(), entry.getValue());
+				}
 			}
 			writeDescriptor(target, descriptor);
 			writePendingCleanup(sourceJar, sourceRms, jarHash, targetJar, userDataPath);
