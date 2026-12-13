@@ -23,7 +23,7 @@ public final class GameMigration {
 
 	public static String getTemporaryRmsFolder(String jarPath) {
 		try {
-			return Paths.get(Emulator.getUserPath(), "rms", hash(Paths.get(jarPath))).toString();
+			return Paths.get(Emulator.getUserPath(), "rms", hash(Paths.get(jarPath))).toString().replace('\\', '/');
 		} catch (IOException e) {
 			throw new IllegalStateException("Could not identify the game JAR", e);
 		}
@@ -33,15 +33,52 @@ public final class GameMigration {
 		Path temporary = Paths.get(getTemporaryRmsFolder(jarPath));
 		try {
 			String suiteDirectory = encode(vendor + "_" + suite);
-			Path sourceSuite = Paths.get(legacyRoot).resolve(suiteDirectory);
+			Path configuredRoot = Paths.get(legacyRoot);
+			Path sourceSuite = configuredRoot.resolve(suiteDirectory);
 			Path targetSuite = temporary.resolve(suiteDirectory);
-			if (!Files.exists(targetSuite) && Files.isDirectory(sourceSuite) && hasChildren(sourceSuite)) {
-				copyTree(sourceSuite, targetSuite, false);
+			Path adjacent = Paths.get(jarPath).toAbsolutePath().normalize().getParent();
+			boolean hasLegacyConfig = AppSettings.hasJarConfig(jarPath);
+			if (hasLegacyConfig) {
+				Path adjacentSuite = adjacent.resolve(suiteDirectory);
+				if (Files.isDirectory(adjacentSuite) && hasChildren(adjacentSuite)) {
+					importLegacySuite(adjacentSuite, targetSuite, temporary.resolve("legacy-adjacent").resolve(suiteDirectory));
+				}
+			}
+			if (Files.isDirectory(sourceSuite) && hasChildren(sourceSuite)) {
+				importLegacySuite(sourceSuite, targetSuite, temporary.resolve("legacy-configured").resolve(suiteDirectory));
+			}
+			Path configuredLegacy = configuredRoot.resolve("legacy");
+			Path targetLegacy = temporary.resolve("legacy");
+			if (Files.isDirectory(configuredLegacy)) {
+				copyLegacyRoot(configuredLegacy, targetLegacy, temporary.resolve("legacy-configured"));
 			}
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
 		return temporary.toString();
+	}
+
+	private static void copyLegacyRoot(Path source, Path target, Path conflictCopy) throws IOException {
+		if (!Files.exists(target)) {
+			copyTree(source, target, false);
+		} else if (!hasDifferentFileConflict(source, target)) {
+			copyTree(source, target, true);
+		} else if (!Files.exists(conflictCopy)) {
+			copyTree(source, conflictCopy, false);
+		}
+	}
+
+	private static void importLegacySuite(Path source, Path target, Path conflictCopy) throws IOException {
+		if (!Files.exists(target)) {
+			copyTree(source, target, false);
+			return;
+		}
+		if (!hasDifferentFileConflict(source, target)) {
+			copyTree(source, target, true);
+			return;
+		}
+		if (Files.exists(conflictCopy)) return;
+		copyTree(source, conflictCopy, false);
 	}
 
 	public static String getRmsFolder(String jarPath) {
