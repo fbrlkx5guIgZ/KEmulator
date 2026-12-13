@@ -145,7 +145,6 @@ public final class Property implements IProperty, SelectionListener {
 	private Shell settingsShell;
 	private Text rmsFolderText;
 	private CTabFolder tabFolder;
-	private CTabItem rmsTab;
 	private Text leftSoftKeyBinding;
 	private Text rightSoftKeyBinding;
 	private Text leftBinding;
@@ -272,17 +271,8 @@ public final class Property implements IProperty, SelectionListener {
 	 * @wbp.parser.entryPoint
 	 */
 	public void open(final Shell parent) {
-		open(parent, false);
-	}
-
-	public void openRecords(final Shell parent) {
-		open(parent, true);
-	}
-
-	private void open(final Shell parent, boolean showRecords) {
 		display = parent.getDisplay();
 		this.createSettingsShell(parent);
-		if (showRecords) tabFolder.setSelection(rmsTab);
 		this.settingsShell.pack();
 		int availableWidth = parent.getMonitor().getClientArea().width - 40;
 		this.settingsShell.setSize(Math.min(800, availableWidth), this.settingsShell.getSize().y);
@@ -828,7 +818,6 @@ public final class Property implements IProperty, SelectionListener {
 	private void apply() {
 		this.defaultFont = this.defaultFontCombo.getText().trim();
 		this.monospaceFont = this.monoFontCombo.getText().trim();
-		this.rmsFolder = this.rmsFolderText.getText().trim();
 		this.fontSmallSize = this.smallFontSpinner.getSelection();
 		this.fontMediumSize = this.mediumFontSpinner.getSelection();
 		this.fontLargeSize = this.largeFontSpinner.getSelection();
@@ -1050,7 +1039,6 @@ public final class Property implements IProperty, SelectionListener {
 		setupDisableApiComp();
 		setupPropsComp();
 		this.setupSysFontComp();
-		this.setupRecordsComp();
 		this.setupNetworkComp();
 		this.setupMediaComp();
 		setupSecurityComp();
@@ -1071,10 +1059,6 @@ public final class Property implements IProperty, SelectionListener {
 		final CTabItem disableApiTab = new CTabItem(this.tabFolder, SWT.NONE);
 		disableApiTab.setText(UILocale.get("OPTION_TAB_DISABLE_API", "Disable APIs"));
 		disableApiTab.setControl(this.disableApiComp);
-
-		rmsTab = new CTabItem(this.tabFolder, SWT.NONE);
-		rmsTab.setText(UILocale.get("OPTION_TAB_RECORDS", "Records"));
-		rmsTab.setControl(this.recordsComp);
 
 		final CTabItem networkTab = new CTabItem(this.tabFolder, SWT.NONE);
 		networkTab.setText(UILocale.get("OPTION_TAB_NETWORK", "Network"));
