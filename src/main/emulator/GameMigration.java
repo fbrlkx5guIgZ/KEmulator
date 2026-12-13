@@ -33,14 +33,14 @@ public final class GameMigration {
 		Path temporary = Paths.get(getTemporaryRmsFolder(jarPath));
 		try {
 			String suiteDirectory = encode(vendor + "_" + suite);
-			Path configuredRoot = Paths.get(legacyRoot);
-			Path sourceSuite = configuredRoot.resolve(suiteDirectory);
-			Path targetSuite = temporary.resolve(suiteDirectory);
 			Path adjacent = Paths.get(jarPath).toAbsolutePath().normalize().getParent();
 			Path adjacentSuite = adjacent.resolve(suiteDirectory);
 			if (Files.isDirectory(adjacentSuite) && hasChildren(adjacentSuite)) {
-				importLegacySuite(adjacentSuite, targetSuite, temporary.resolve("legacy-adjacent").resolve(suiteDirectory));
+				return adjacent.toString();
 			}
+			Path configuredRoot = Paths.get(legacyRoot);
+			Path sourceSuite = configuredRoot.resolve(suiteDirectory);
+			Path targetSuite = temporary.resolve(suiteDirectory);
 			if (Files.isDirectory(sourceSuite) && hasChildren(sourceSuite)) {
 				importLegacySuite(sourceSuite, targetSuite, temporary.resolve("legacy-configured").resolve(suiteDirectory));
 			}
