@@ -2,6 +2,7 @@ package emulator.ui;
 
 public interface IProperty {
 	String getRmsFolderPath();
+	String getConfiguredRmsFolderPath();
 
 	String getDefaultFontName();
 

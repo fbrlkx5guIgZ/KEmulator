@@ -99,6 +99,7 @@ public final class EmulatorScreen implements
 	MenuItem lwj3dMenuItem;
 
 	MenuItem loadJarMenuItem;
+	MenuItem migrateGameMenuItem;
 	MenuItem loadAutoPlayMenuItem;
 	MenuItem openJadMenuItem;
 	MenuItem suspendMenuItem;
@@ -1289,6 +1290,39 @@ public final class EmulatorScreen implements
 		this.loadJarMenuItem = new MenuItem(this.menuMidlet, 8);
 		this.loadJarMenuItem.addSelectionListener(this);
 		Accelerators.menuItem(loadJarMenuItem, "Load jar...");
+
+		this.migrateGameMenuItem = new MenuItem(this.menuMidlet, SWT.PUSH);
+		this.migrateGameMenuItem.setText("Migrate game...");
+		this.migrateGameMenuItem.setEnabled(Emulator.midletJarPath != null && Emulator.midletJarPath.toLowerCase().endsWith(".jar"));
+		this.migrateGameMenuItem.addSelectionListener(new SelectionAdapter() {
+			@Override
+			public void widgetSelected(SelectionEvent event) {
+				pauseStep();
+				DirectoryDialog dialog = new DirectoryDialog(shell);
+				dialog.setText("Choose a parent folder or an existing game project");
+				String selected = dialog.open();
+				if (selected == null) {
+					resumeStep();
+					updatePauseState();
+					return;
+				}
+				try {
+					java.nio.file.Path targetJar = GameMigration.migrate(
+							new File(Emulator.midletJarPath).toPath(), new File(selected).toPath(),
+							Emulator.getEmulator().getAppProperty("MIDlet-Name"),
+							Emulator.getEmulator().getAppProperty("MIDlet-Vendor"),
+							GameMigration.snapshotConfig());
+					Emulator.loadGame(targetJar.toString(), false);
+				} catch (Exception e) {
+					MessageBox message = new MessageBox(shell, SWT.ICON_ERROR | SWT.OK);
+					message.setText("Game migration failed");
+					message.setMessage(e.getMessage() == null ? e.toString() : e.getMessage());
+					message.open();
+					resumeStep();
+					updatePauseState();
+				}
+			}
+		});
 
 		(this.loadAutoPlayMenuItem = new MenuItem(this.menuMidlet, 8)).setText(UILocale.get("MENU_MIDLET_LOAD_AUTO_PLAY", "Load auto-play record"));
 		this.loadAutoPlayMenuItem.addSelectionListener(this);

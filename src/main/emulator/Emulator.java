@@ -1217,6 +1217,7 @@ public class Emulator implements Runnable {
 				emulatorimpl.getScreen().showMessageThreadSafe(UILocale.get("FAIL_LAUNCH_MIDLET", "Fail to launch the MIDlet class:") + " " + Emulator.midletClassName, CustomMethod.getStackTrace(e));
 				return;
 			}
+			GameMigration.finishPendingCleanup(Emulator.midletJarPath);
 		}
 		if (Emulator.getEmulator() instanceof SWTFrontend) {
 			SWTFrontend swt = (SWTFrontend) Emulator.getEmulator();

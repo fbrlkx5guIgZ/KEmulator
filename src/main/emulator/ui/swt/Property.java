@@ -322,7 +322,7 @@ public final class Property implements IProperty, SelectionListener {
 	}
 
 	public String getRmsFolderPath() {
-		String s = resolveUserRelativePath(this.rmsFolder);
+		String s = resolveUserRelativePath(getRmsFolder());
 		if (s.startsWith("file://")) s = s.substring(7);
 		final File file = new File(s);
 		if (!file.exists() || !file.isDirectory()) {
@@ -333,6 +333,28 @@ public final class Property implements IProperty, SelectionListener {
 		} catch (IOException e) {
 			return s + File.separator;
 		}
+	}
+
+	public String getConfiguredRmsFolderPath() {
+		String s = resolveUserRelativePath(this.rmsFolder);
+		if (s.startsWith("file://")) s = s.substring(7);
+		try {
+			return new File(s).getCanonicalPath();
+		} catch (IOException e) {
+			return s;
+		}
+	}
+
+	private String getRmsFolder() {
+		if (Emulator.midletJarPath != null) {
+			String appRmsFolder = AppSettings.get("RMSFolder");
+			if (appRmsFolder != null && !appRmsFolder.trim().isEmpty()) return appRmsFolder;
+			String mappedRmsFolder = GameMigration.getRmsFolder(Emulator.midletJarPath);
+			if (mappedRmsFolder != null && !mappedRmsFolder.trim().isEmpty()) {
+				return mappedRmsFolder;
+			}
+		}
+		return this.rmsFolder;
 	}
 
 	public String getOldRmsPath() {
@@ -2764,7 +2786,7 @@ public final class Property implements IProperty, SelectionListener {
 		rmsFolderText.setEditable(true);
 		this.rmsFolderText.setEnabled(true);
 		this.rmsFolderText.setLayoutData(layoutData4);
-		this.rmsFolderText.setText(this.rmsFolder);
+		this.rmsFolderText.setText(getRmsFolder());
 		this.rmsFolderText.addModifyListener(event -> refreshRmsTree());
 		Button browseRmsButton;
 		browseRmsButton = new Button(this.recordsComp, SWT.FLAT | SWT.PUSH);

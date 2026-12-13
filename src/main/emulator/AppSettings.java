@@ -334,9 +334,23 @@ public class AppSettings {
 
 		if (reset) return 0;
 
-		if (!loadIni(false, null)) {
-			return uei || !Settings.showAppSettingsOnStart ? 1 : 0;
+		boolean hasAppSettings = loadIni(false, null);
+		if (Emulator.midletJarPath != null) {
+			Map<String, String> migratedConfig = GameMigration.loadAppConfig(Emulator.midletJarPath);
+			properties.putAll(migratedConfig);
+			if (!migratedConfig.isEmpty()) hasAppSettings = true;
+			String rmsFolder = GameMigration.getRmsFolder(Emulator.midletJarPath);
+			if (rmsFolder == null) {
+				rmsFolder = properties.get("RMSFolder");
+			}
+			if (rmsFolder == null) {
+				rmsFolder = GameMigration.getTemporaryRmsFolder(Emulator.midletJarPath,
+						emulator.getProperty().getConfiguredRmsFolderPath(),
+						emulator.getAppProperty("MIDlet-Vendor"), emulator.getAppProperty("MIDlet-Name"));
+			}
+			AppSettings.set("RMSFolder", rmsFolder);
 		}
+		if (!hasAppSettings) return uei || !Settings.showAppSettingsOnStart ? 1 : 0;
 
 		if (properties.containsKey("DevicePreset")) {
 			devicePreset = properties.get("DevicePreset");
@@ -512,7 +526,15 @@ public class AppSettings {
 	public static void set(String key, String value) {
 		appProperties.put(key, value);
 	}
-	
+
+	public static String get(String key) {
+		return appProperties.get(key);
+	}
+
+	static Map<String, String> snapshotProperties() {
+		return new HashMap<>(appProperties);
+	}
+
 	public static void set(String key, boolean value) {
 		appProperties.put(key, Boolean.toString(value));
 	}
@@ -523,7 +545,6 @@ public class AppSettings {
 
 	public static void save() {
 		if (iniSection == null) return;
-
 		AppSettings.set("FileEncoding", fileEncoding);
 		AppSettings.set("DevicePreset", devicePreset);
 		AppSettings.set("MIDPPlatform", microeditionPlatform);
@@ -580,7 +601,42 @@ public class AppSettings {
 			AppSettings.set("SystemProperties", sb.toString());
 		}
 
-		loadIni(true, null);
+		if (Emulator.midletJarPath != null) {
+			if (GameMigration.isMigrated(Emulator.midletJarPath)) {
+				GameMigration.saveAppConfig(Emulator.midletJarPath, appProperties);
+			} else {
+				loadIni(true, null);
+			}
+		} else {
+			loadIni(true, null);
+		}
+	}
+
+	static void removeJarConfig(String jarPath, String hash) {
+		removeJarConfig(getMidletsPath(), jarPath, hash);
+	}
+
+	static void removeJarConfig(Path path, String jarPath, String hash) {
+		Path temp = path.resolveSibling("midlets.ini.tmp");
+		try {
+			List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
+			try (BufferedWriter writer = Files.newBufferedWriter(temp, StandardCharsets.UTF_8,
+					StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
+				boolean skip = false;
+				for (String line : lines) {
+					if (line.startsWith("[")) {
+						skip = line.startsWith("[" + hash + ":") || line.endsWith(":" + jarPath + "]");
+					}
+					if (!skip) {
+						writer.write(line);
+						writer.newLine();
+					}
+				}
+			}
+			Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+		} catch (IOException e) {
+			e.printStackTrace();
+		}
 	}
 
 	public static void saveDefaults() {
