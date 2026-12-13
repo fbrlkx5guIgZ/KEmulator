@@ -60,9 +60,6 @@ public final class EmulatorScreen implements
 	private CLabel statusLabel;
 	private volatile boolean rmsWriteNoticeVisible;
 	private long lastRmsWriteNoticeCheck;
-	private CLabel recordsLabel;
-	private ToolTip recordsToolTip;
-	private String recordsPath;
 	private Menu menu;
 	private Menu menuMidlet;
 	private Menu menuTool;
@@ -849,13 +846,12 @@ public final class EmulatorScreen implements
 		}
 		if (rmsWriteNoticeVisible) var9.append("  Saving records… keys paused");
 		this.statusLabel.setText(var9.toString());
-		updateRecordsLabel();
 	}
 
 
 	private void initShell() {
 		final GridLayout layout;
-		(layout = new GridLayout()).numColumns = 4;
+		(layout = new GridLayout()).numColumns = 3;
 		layout.horizontalSpacing = 5;
 		layout.marginWidth = 0;
 		layout.marginHeight = 0;
@@ -899,26 +895,6 @@ public final class EmulatorScreen implements
 			}
 		});
 		(this.statusLabel = new CLabel(this.shell, 16777216)).setText("");
-		(this.recordsLabel = new CLabel(this.shell, SWT.NONE)).setText("");
-		this.recordsToolTip = new ToolTip(this.shell, SWT.BALLOON | SWT.ICON_INFORMATION);
-		this.recordsToolTip.setAutoHide(true);
-		this.recordsLabel.addMouseListener(new MouseAdapter() {
-			public void mouseDoubleClick(MouseEvent event) {
-				((Property) Emulator.getEmulator().getProperty()).openRecords(shell);
-			}
-		});
-		this.recordsLabel.addMouseTrackListener(new MouseTrackAdapter() {
-			public void mouseEnter(MouseEvent event) {
-				Point location = recordsLabel.toDisplay(recordsLabel.getSize().x / 2,
-						0);
-				recordsToolTip.setLocation(location);
-				recordsToolTip.setVisible(true);
-			}
-
-			public void mouseExit(MouseEvent event) {
-				recordsToolTip.setVisible(false);
-			}
-		});
 		(this.rightSoftLabel = new CLabel(this.shell, 131072)).setText("");
 		this.rightSoftLabel.addMouseListener(new MouseAdapter() {
 			public void mouseDown(MouseEvent e) {
@@ -928,7 +904,6 @@ public final class EmulatorScreen implements
 				new Thread(() -> Emulator.getCurrentDisplay().getCurrent().handleSoftKeyAction(KeyMapping.soft2(), true)).start();
 			}
 		});
-		refreshRecordsStatus();
 		initMenu();
 		setFullscreen(fullscreen);
 		this.shell.setImage(new Image(Display.getCurrent(), this.getClass().getResourceAsStream("/res/icon")));
@@ -981,40 +956,8 @@ public final class EmulatorScreen implements
 		layoutData3.exclude = fullscreen;
 		this.leftSoftLabel.setLayoutData(layoutData3);
 		this.statusLabel.setLayoutData(layoutData);
-		this.recordsLabel.setLayoutData(new GridData(SWT.END, SWT.CENTER, true, false));
 		this.rightSoftLabel.setLayoutData(layoutData2);
 		shell.setMenuBar(fullscreen ? null : menu);
-	}
-
-	public void refreshRecordsStatus() {
-		if (recordsLabel == null || recordsLabel.isDisposed()) return;
-		recordsPath = Emulator.getEmulator().getProperty().getRmsFolderPath();
-		recordsToolTip.setText(UILocale.get("OPTION_TAB_RECORDS", "Records"));
-		recordsToolTip.setMessage("Double-click to manage records\n" + recordsPath);
-		updateRecordsLabel();
-	}
-
-	private void updateRecordsLabel() {
-		if (recordsLabel == null || recordsLabel.isDisposed() || recordsPath == null) return;
-		String prefix = UILocale.get("OPTION_TAB_RECORDS", "Records") + ": ";
-		int available = shell.getClientArea().width - leftSoftLabel.computeSize(SWT.DEFAULT, SWT.DEFAULT).x
-				- statusLabel.computeSize(SWT.DEFAULT, SWT.DEFAULT).x
-				- rightSoftLabel.computeSize(SWT.DEFAULT, SWT.DEFAULT).x - 20;
-		String path = recordsPath;
-		GC gc = new GC(recordsLabel);
-		try {
-			if (gc.textExtent(prefix + path).x > available) {
-				String ellipsis = "…";
-				while (path.length() > 1 && gc.textExtent(prefix + ellipsis + path).x > available) {
-					path = path.substring(1);
-				}
-				path = ellipsis + path;
-			}
-		} finally {
-			gc.dispose();
-		}
-		recordsLabel.setText(prefix + path);
-		recordsLabel.getParent().layout();
 	}
 
 	private void changeFullscreen() {

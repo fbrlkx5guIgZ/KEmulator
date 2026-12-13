@@ -829,7 +829,6 @@ public final class Property implements IProperty, SelectionListener {
 		this.defaultFont = this.defaultFontCombo.getText().trim();
 		this.monospaceFont = this.monoFontCombo.getText().trim();
 		this.rmsFolder = this.rmsFolderText.getText().trim();
-		((EmulatorScreen) Emulator.getEmulator().getScreen()).refreshRecordsStatus();
 		this.fontSmallSize = this.smallFontSpinner.getSelection();
 		this.fontMediumSize = this.mediumFontSpinner.getSelection();
 		this.fontLargeSize = this.largeFontSpinner.getSelection();
@@ -2780,13 +2779,13 @@ public final class Property implements IProperty, SelectionListener {
 		this.recordsComp = new Composite(this.tabFolder, SWT.NONE);
 		recordsComp.setLayout(layout);
 		CLabel rmsFolderLabel = new CLabel(this.recordsComp, SWT.NONE);
-		(rmsFolderLabel).setText(UILocale.get("OPTION_RECORDS_RMS_FOLDER", "RMS Folder:"));
+		(rmsFolderLabel).setText(UILocale.get("OPTION_RECORDS_DEFAULT_RMS_FOLDER", "Default RMS Folder:"));
 		rmsFolderLabel.setLayoutData(layoutData5);
 		this.rmsFolderText = new Text(this.recordsComp, SWT.BORDER);
 		rmsFolderText.setEditable(true);
 		this.rmsFolderText.setEnabled(true);
 		this.rmsFolderText.setLayoutData(layoutData4);
-		this.rmsFolderText.setText(getRmsFolder());
+		this.rmsFolderText.setText(this.rmsFolder);
 		this.rmsFolderText.addModifyListener(event -> refreshRmsTree());
 		Button browseRmsButton;
 		browseRmsButton = new Button(this.recordsComp, SWT.FLAT | SWT.PUSH);
@@ -2954,7 +2953,8 @@ public final class Property implements IProperty, SelectionListener {
 	}
 
 	private String resolveRmsDirectory() {
-		String s = resolveUserRelativePath(this.rmsFolderText.getText().trim());
+		String folder = Emulator.midletJarPath == null ? this.rmsFolderText.getText().trim() : getRmsFolder();
+		String s = resolveUserRelativePath(folder);
 		return s + "/";
 	}
 
