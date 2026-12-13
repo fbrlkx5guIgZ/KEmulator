@@ -1867,6 +1867,17 @@ public final class Property implements IProperty, SelectionListener {
 		return false;
 	}
 
+	public void controllersChanged() {
+		if (display == null || display.isDisposed()) return;
+		display.asyncExec(() -> {
+			if (settingsShell != null && !settingsShell.isDisposed()
+					&& controllerCombo != null && !controllerCombo.isDisposed()) {
+				populateControllerSelector(Controllers.getControllersCount() > 0
+						? Controllers.getController(0).getName() : null);
+			}
+		});
+	}
+
 	private void setupSystemComp() {
 		this.systemScrollComp = new ScrolledComposite(this.tabFolder, SWT.V_SCROLL);
 		this.systemComp = new Composite(this.systemScrollComp, SWT.NONE);

@@ -13,6 +13,7 @@ public interface IProperty {
 	void loadProperties();
 
 	boolean updateController();
+	void controllersChanged();
 
 	String getOldRmsPath();
 }

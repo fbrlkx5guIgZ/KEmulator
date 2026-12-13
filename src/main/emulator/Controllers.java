@@ -18,6 +18,9 @@ public class Controllers {
 	private static boolean[][] arrowKeysState;
 	private static String bind;
 	private static float[][] axisState;
+	private static volatile boolean automaticRefreshRunning;
+	private static volatile long nextAutomaticRefresh;
+	private static final long AUTOMATIC_REFRESH_INTERVAL = 2000L;
 
 	private static final int AXIS_POV = -1;
 	private static final int AXIS_X = 0;
@@ -244,6 +247,7 @@ public class Controllers {
 		Controllers.count = 0;
 		Controllers.arrowKeysState = null;
 		Controllers.binds = null;
+		Controllers.axisState = null;
 
 		try {
 			Set<Thread> threads = Thread.getAllStackTraces().keySet();
@@ -262,11 +266,13 @@ public class Controllers {
 
 	public static synchronized void poll() {
 		if (!Controllers.loaded || Controllers.count == 0) {
+			requestAutomaticRefresh("no controller available");
 			return;
 		}
 		for (int i = 0; i < Controllers.count; ++i) {
 			Controller controller = getController(i);
 			if (!controller.poll()) {
+				requestAutomaticRefresh("controller disconnected: " + controller.getName());
 				continue;
 			}
 			Event event = new Event();
@@ -316,6 +322,44 @@ public class Controllers {
 				}
 			}
 			EightWayController.flush();
+		}
+	}
+
+	private static void requestAutomaticRefresh(String reason) {
+		long now = System.currentTimeMillis();
+		if (automaticRefreshRunning || now < nextAutomaticRefresh) return;
+		automaticRefreshRunning = true;
+		nextAutomaticRefresh = now + AUTOMATIC_REFRESH_INTERVAL;
+		log("Controller refresh scheduled: " + reason);
+		Thread refreshThread = new Thread(() -> {
+			String before = controllerNames();
+			try {
+				refresh(true);
+				log("Controller refresh complete: " + before + " -> " + controllerNames());
+				Emulator.getEmulator().getProperty().controllersChanged();
+			} finally {
+				automaticRefreshRunning = false;
+			}
+		}, "Controller automatic refresh");
+		refreshThread.setDaemon(true);
+		refreshThread.start();
+	}
+
+	private static synchronized String controllerNames() {
+		if (controllers.isEmpty()) return "none";
+		StringBuilder names = new StringBuilder();
+		for (Object value : controllers) {
+			if (names.length() > 0) names.append(", ");
+			names.append(((Controller) value).getName());
+		}
+		return names.toString();
+	}
+
+	private static void log(String message) {
+		try {
+			Emulator.getEmulator().getLogStream().println(message);
+		} catch (Exception ignored) {
+			System.out.println(message);
 		}
 	}
 
