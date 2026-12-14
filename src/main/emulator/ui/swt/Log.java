@@ -17,6 +17,8 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
 import java.io.*;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 
 public final class Log implements ILogStream, ControlListener, DisposeListener, Runnable {
 	private Shell logShell;
@@ -38,7 +40,9 @@ public final class Log implements ILogStream, ControlListener, DisposeListener, 
 				file.createNewFile();
 			}
 			this.logStream = new LogStream(this);
-			this.filePrintStream = new PrintStream(new FileOutputStream(file));
+			this.filePrintStream = new PrintStream(new FileOutputStream(file, true), true, "UTF-8");
+			this.println("\n=== KEmulator session "
+					+ new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(new Date()) + " ===");
 		} catch (Exception ignored) {
 		}
 		new Thread(this, "KEmulator-Log").start();
