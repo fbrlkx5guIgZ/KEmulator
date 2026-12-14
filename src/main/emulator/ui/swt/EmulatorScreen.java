@@ -32,6 +32,7 @@ import org.eclipse.swt.widgets.*;
 import javax.microedition.lcdui.Displayable;
 import javax.microedition.lcdui.Form;
 import javax.microedition.lcdui.Screen;
+import javax.microedition.rms.RecordStore;
 import javax.swing.*;
 import java.io.File;
 import java.io.InputStream;
@@ -1258,6 +1259,7 @@ public final class EmulatorScreen implements
 					return;
 				}
 				try {
+					RecordStore.flushOpenRecordStores();
 					java.nio.file.Path targetJar = GameMigration.migrate(
 							new File(Emulator.midletJarPath).toPath(), new File(selected).toPath(),
 							Emulator.getEmulator().getAppProperty("MIDlet-Name"),

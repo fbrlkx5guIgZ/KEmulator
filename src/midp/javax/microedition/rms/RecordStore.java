@@ -473,6 +473,16 @@ public class RecordStore {
 		} finally { endRmsWrite(); }
 	}
 
+	public static synchronized void flushOpenRecordStores() throws RecordStoreException {
+		for (int i = 0; i < openRecordStores.size(); i++) {
+			RecordStore store = (RecordStore) openRecordStores.elementAt(i);
+			if (store.closed || !store.homeSuite && !store.writable) continue;
+			synchronized (store.sync) {
+				store.writeIndex();
+			}
+		}
+	}
+
 	private void modify() {
 		lastModified = System.currentTimeMillis();
 		version++;
