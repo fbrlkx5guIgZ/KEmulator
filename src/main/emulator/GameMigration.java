@@ -179,8 +179,9 @@ public final class GameMigration {
 			throw new IOException("A previous game migration is still awaiting startup verification.");
 		}
 		Path selected = selectedDirectory.toAbsolutePath().normalize();
-		Path target = Files.isRegularFile(selected.resolve(DESCRIPTOR))
+		Path target = Files.isRegularFile(selected.resolve(DESCRIPTOR)) || Files.isDirectory(selected) && !hasChildren(selected)
 				? selected : selected.resolve(sanitize(gameName));
+		boolean targetExisted = Files.exists(target);
 		Path descriptorPath = target.resolve(DESCRIPTOR);
 		boolean existing = Files.isRegularFile(descriptorPath);
 		if (!existing && Files.exists(target) && hasChildren(target)) {
@@ -259,7 +260,10 @@ public final class GameMigration {
 			writePendingCleanup(sourceJar, sourceRms, jarHash, targetJar, userDataPath);
 			return targetJar;
 		} catch (IOException e) {
-			if (newProject && Files.exists(target) && !Files.isRegularFile(descriptorPath)) deleteTree(target);
+			if (newProject && Files.exists(target) && !Files.isRegularFile(descriptorPath)) {
+				if (targetExisted) deleteChildren(target);
+				else deleteTree(target);
+			}
 			throw e;
 		} finally {
 			deleteTree(work);
@@ -427,6 +431,13 @@ public final class GameMigration {
 			paths.sorted(java.util.Comparator.reverseOrder()).forEach(item -> {
 				try { Files.deleteIfExists(item); } catch (IOException ignored) {}
 			});
+		} catch (IOException ignored) {}
+	}
+
+	private static void deleteChildren(Path directory) {
+		if (!Files.isDirectory(directory)) return;
+		try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory)) {
+			for (Path child : stream) deleteTree(child);
 		} catch (IOException ignored) {}
 	}
 
