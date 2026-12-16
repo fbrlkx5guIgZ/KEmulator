@@ -3,12 +3,10 @@ Copyright (c) 2025 Arman Jussupgaliyev
 */
 package emulator.ui.swt;
 
-import emulator.ReflectUtil;
 import emulator.Utils;
+import com.sun.jna.platform.win32.User32;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Shell;
-
-import java.lang.reflect.Method;
 
 public class Win32KeyboardPoller {
 
@@ -20,23 +18,10 @@ public class Win32KeyboardPoller {
 	private final boolean[] keyboardButtonStates = new boolean[lastKeyboardButtonStates.length];
 	private final long[] keyboardButtonDownTimes = new long[keyboardButtonStates.length];
 	private final long[] keyboardButtonHoldTimes = new long[keyboardButtonStates.length];
-	private static Class win32OS;
-	private static Method win32OSGetKeyState;
-	private static Class user32;
+	private static final User32 user32 = User32.INSTANCE;
 
 	public Win32KeyboardPoller(EmulatorScreen screen) {
 		this.screen = screen;
-		try {
-			if (win32OS == null) {
-				win32OS = Class.forName("org.eclipse.swt.internal.win32.OS");
-			}
-			if (win32OSGetKeyState == null) {
-				win32OSGetKeyState = ReflectUtil.getMethod(win32OS, "GetAsyncKeyState", int.class);
-			}
-			if (user32 == null) {
-				user32 = Class.forName("com.sun.jna.platform.win32.User32");
-			}
-		} catch (Throwable ignored) {}
 	}
 
 	public synchronized void pollKeyboard(Canvas canvas) {
@@ -51,15 +36,9 @@ public class Win32KeyboardPoller {
 				canvas.isFocusControl();
 //		if (!active) return;
 		try {
-
 			for (int i = 0; i < keyboardButtonStates.length; i++) {
 				lastKeyboardButtonStates[i] = keyboardButtonStates[i];
-				short keyState;
-				if (win32OSGetKeyState != null) {
-					keyState = (Short) win32OSGetKeyState.invoke(null, i);
-				} else {
-					keyState = (short) user32.getMethod("GetAsyncKeyState", int.class).invoke(user32.getField("INSTANCE").get(null), i);
-				}
+				short keyState = user32.GetAsyncKeyState(i);
 				boolean pressed = active && ((keyState & 0x8000) == 0x8000 || ((keyState & 0x1) == 0x1));
 				if (!keyboardButtonStates[i]) {
 					if (pressed) {

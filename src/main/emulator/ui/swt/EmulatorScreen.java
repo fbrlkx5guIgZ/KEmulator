@@ -417,16 +417,15 @@ public final class EmulatorScreen implements
 
 				public void run() {
 					try {
-						if (b) {
-							if (poller != null) poller.pollKeyboard(canvas);
-							Controllers.poll();
+						if (shell == null || shell.isDisposed()) return;
+						if (!b) {
+							b = true;
+							display.asyncExec(this);
 							return;
 						}
-						b = true;
-						while (shell != null && !shell.isDisposed()) {
-							display.asyncExec(this);
-							Thread.sleep(10);
-						}
+						if (poller != null) poller.pollKeyboard(canvas);
+						Controllers.poll();
+						if (!shell.isDisposed()) display.timerExec(10, this);
 					} catch (Exception e) {
 						System.err.println("Exception in keyboard poll thread");
 						e.printStackTrace();
