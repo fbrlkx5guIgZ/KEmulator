@@ -1128,6 +1128,8 @@ public class Emulator implements Runnable {
 					continue;
 				cmd.add(a);
 			}
+		} else if (s.isEmpty()) {
+			// Start an empty emulator after closing the current game.
 		} else if (s.toLowerCase().endsWith(".jad") || s.toLowerCase().endsWith(".jam")) {
 			cmd.add("-jad");
 			cmd.add(s);

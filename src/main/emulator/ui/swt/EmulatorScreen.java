@@ -32,6 +32,7 @@ import org.eclipse.swt.widgets.*;
 import javax.microedition.lcdui.Displayable;
 import javax.microedition.lcdui.Form;
 import javax.microedition.lcdui.Screen;
+import javax.microedition.midlet.MIDlet;
 import javax.microedition.rms.RecordStore;
 import javax.swing.*;
 import java.io.File;
@@ -107,6 +108,7 @@ public final class EmulatorScreen implements
 	MenuItem pausestepMenuItem;
 	MenuItem playResumeMenuItem;
 	MenuItem restartMenuItem;
+	MenuItem closeGameMenuItem;
 	MenuItem exitMenuItem;
 	MenuItem zoomInMenuItem;
 	MenuItem zoomOutMenuItem;
@@ -864,7 +866,15 @@ public final class EmulatorScreen implements
 		layout.makeColumnsEqualWidth = false;
 		(this.shell = new Shell(fullscreen ? SWT.NONE : SWT.CLOSE | SWT.TITLE | SWT.RESIZE | SWT.MAX | SWT.MIN))
 				.setText(Emulator.getTitle(null));
-		shell.addListener(SWT.Close, event -> CustomMethod.close());
+		shell.addListener(SWT.Close, event -> {
+			MIDlet midlet = Emulator.getMIDlet();
+			if (midlet != null) {
+				event.doit = false;
+				midlet.invokeDestroyApp(true);
+			} else {
+				CustomMethod.close();
+			}
+		});
 		shell.setMinimumSize(120, 50); // windows uses 120px as hard limit for width
 		shell.setLayout(layout);
 		try {
@@ -1379,6 +1389,10 @@ public final class EmulatorScreen implements
 		this.restartMenuItem.addSelectionListener(this);
 		Accelerators.menuItem(restartMenuItem, "Restart");
 
+		this.closeGameMenuItem = new MenuItem(this.menuMidlet, SWT.PUSH);
+		this.closeGameMenuItem.addSelectionListener(this);
+		this.closeGameMenuItem.setText(UILocale.get("MENU_MIDLET_CLOSE_GAME", "Close game"));
+
 		this.exitMenuItem = new MenuItem(this.menuMidlet, 8);
 		this.exitMenuItem.addSelectionListener(this);
 		Accelerators.menuItem(exitMenuItem, "Exit");
@@ -1504,6 +1518,12 @@ public final class EmulatorScreen implements
 			}
 			if (menuItem == this.restartMenuItem) {
 				Emulator.loadGame(null, false);
+				return;
+			}
+			if (menuItem == this.closeGameMenuItem) {
+				MIDlet midlet = Emulator.getMIDlet();
+				if (midlet != null) midlet.invokeDestroyAppOnly(true);
+				Emulator.loadGame("", false);
 				return;
 			}
 			if (menuItem == this.loadJarMenuItem) {
@@ -1916,6 +1936,7 @@ public final class EmulatorScreen implements
 		this.suspendMenuItem.setEnabled(this.pauseState == 1);
 		this.resumeMenuItem.setEnabled(this.pauseState == 2);
 		this.restartMenuItem.setEnabled(this.pauseState != 0 && !AppSettings.uei);
+		this.closeGameMenuItem.setEnabled(Emulator.getMIDlet() != null && !AppSettings.uei);
 		this.xrayViewMenuItem.setSelection(AppSettings.xrayView);
 		this.forcePaintMenuItem.setEnabled(this.pauseState != 0);
 		this.pausestepMenuItem.setEnabled(this.pauseState != 0);

@@ -111,13 +111,18 @@ public abstract class MIDlet {
 	protected abstract void pauseApp();
 
 	public void invokeDestroyApp(final boolean b) {
+		invokeDestroyAppOnly(b);
+		this.notifyDestroyed();
+	}
+
+	public void invokeDestroyAppOnly(final boolean b) {
+		if (destroyed) return;
 		try {
 			this.destroyApp(b);
 		} catch (Exception ex) {
 			System.out.println("destroyApp exception!");
 			ex.printStackTrace();
 		}
-		this.notifyDestroyed();
 	}
 
 	public void invokeStartApp() {
