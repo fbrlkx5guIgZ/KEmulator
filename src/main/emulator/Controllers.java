@@ -9,6 +9,7 @@ import javax.microedition.lcdui.Canvas;
 import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 
 public class Controllers {
 	private static final ArrayList controllers = new ArrayList();
@@ -19,6 +20,9 @@ public class Controllers {
 	private static String bind;
 	private static float[][] axisState;
 	private static volatile boolean automaticRefreshRunning;
+	private static volatile boolean refreshing;
+	private static final Object refreshLock = new Object();
+	private static final ReentrantLock controllerStateLock = new ReentrantLock();
 	private static volatile long nextAutomaticRefresh;
 	private static final long AUTOMATIC_REFRESH_INTERVAL = 2000L;
 
@@ -80,6 +84,7 @@ public class Controllers {
 	}
 
 	public static int getControllersCount() {
+		if (refreshing) return 0;
 		return Controllers.count;
 	}
 
@@ -127,6 +132,8 @@ public class Controllers {
 	}
 
 	public static void bind(int controllerId, int n2, String s) {
+		if (refreshing) return;
+		if (Controllers.binds == null || controllerId < 0 || controllerId >= Controllers.binds.length) return;
 		String controllerName = ((Controller) controllers.get(controllerId)).getName();
 		if (s != null && !s.isEmpty()) {
 			for (int i = 0; i < Controllers.binds[controllerId].length; i++) {
@@ -145,6 +152,9 @@ public class Controllers {
 	}
 
 	public static String getBind(int controllerId, int n2) {
+		if (refreshing) return "";
+		if (Controllers.binds == null || controllerId < 0 || controllerId >= Controllers.binds.length
+				|| n2 < 0 || n2 >= Controllers.binds[controllerId].length) return "";
 		String s = Controllers.binds[controllerId][n2];
 		if (s.startsWith("Axis")) {
 			return s;
@@ -216,19 +226,28 @@ public class Controllers {
 		return Controllers.bind;
 	}
 
-	public static synchronized void refresh(boolean b) {
-		reset();
-		if (b) {
+	public static void refresh(boolean b) {
+		synchronized (refreshLock) {
+			refreshing = true;
+			controllerStateLock.lock();
 			try {
-				init();
-				if (Controllers.count > 0) {
-					Controllers.arrowKeysState = new boolean[Controllers.count][8];
-					Controllers.axisState = new float[Controllers.count][8];
-					initBinds();
-				}
-			} catch (Exception ex) {
-				ex.printStackTrace();
 				reset();
+				if (b) {
+					try {
+						init();
+						if (Controllers.count > 0) {
+							Controllers.arrowKeysState = new boolean[Controllers.count][8];
+							Controllers.axisState = new float[Controllers.count][8];
+							initBinds();
+						}
+					} catch (Exception ex) {
+						ex.printStackTrace();
+						reset();
+					}
+				}
+			} finally {
+				controllerStateLock.unlock();
+				refreshing = false;
 			}
 		}
 	}
@@ -251,11 +270,18 @@ public class Controllers {
 
 		try {
 			Set<Thread> threads = Thread.getAllStackTraces().keySet();
+			long deadline = System.currentTimeMillis() + 500L;
 			for (Thread thread : threads) {
 				if (thread.getClass().getName().equals("net.java.games.input.RawInputEventQueue$QueueThread")) {
 					thread.interrupt();
+				}
+			}
+			for (Thread thread : threads) {
+				if (thread.getClass().getName().equals("net.java.games.input.RawInputEventQueue$QueueThread")) {
 					try {
-						thread.join(500L);
+						long remaining = deadline - System.currentTimeMillis();
+						if (remaining <= 0L) break;
+						thread.join(remaining);
 					} catch (InterruptedException e) {
 						thread.interrupt();
 					}
@@ -264,19 +290,21 @@ public class Controllers {
 		} catch (Exception ignored) {}
 	}
 
-	public static synchronized void poll() {
-		if (!Controllers.loaded || Controllers.count == 0) {
-			requestAutomaticRefresh("no controller available");
-			return;
-		}
-		for (int i = 0; i < Controllers.count; ++i) {
-			Controller controller = getController(i);
-			if (!controller.poll()) {
-				requestAutomaticRefresh("controller disconnected: " + controller.getName());
-				continue;
+	public static void poll() {
+		if (refreshing || !controllerStateLock.tryLock()) return;
+		try {
+			if (!Controllers.loaded || Controllers.count == 0) {
+				requestAutomaticRefresh("no controller available");
+				return;
 			}
-			Event event = new Event();
-			while (controller.getEventQueue().getNextEvent(event)) {
+			for (int i = 0; i < Controllers.count; ++i) {
+				Controller controller = getController(i);
+				if (!controller.poll()) {
+					requestAutomaticRefresh("controller disconnected: " + controller.getName());
+					continue;
+				}
+				Event event = new Event();
+				while (controller.getEventQueue().getNextEvent(event)) {
 				Component.Identifier identifier = event.getComponent().getIdentifier();
 				String name = identifier.getName();
 				float value = event.getValue();
@@ -320,8 +348,11 @@ public class Controllers {
 						continue;
 					}
 				}
+				}
+				EightWayController.flush();
 			}
-			EightWayController.flush();
+		} finally {
+			controllerStateLock.unlock();
 		}
 	}
 
